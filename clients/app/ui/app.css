@@ -163,6 +163,6 @@ td code { overflow-wrap: anywhere; }
 
 /* A small laptop's screen: the picture gives its room to the step. */
 @media (max-height: 600px) {
-  .hero { height: 120px; }
-  .hero img { width: 72px; }
+  .first { grid-template-rows: 104px 1fr auto; }
+  .hero img { width: 64px; }
 }
