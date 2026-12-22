@@ -7,6 +7,7 @@ pub mod desktop;
 pub mod host;
 pub mod http;
 pub mod overlay;
+pub mod passwords;
 pub mod pc;
 pub mod points;
 pub mod shell;

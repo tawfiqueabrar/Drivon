@@ -265,12 +265,22 @@ pub struct WinCapture {
     /// The longest edge of a frame.
     max_edge: u32,
     changes: frame::Changes,
+    covers: Covers,
 }
+
+/// Places on the screen (global pixels) that every frame shows black.
+pub type Covers = std::sync::Arc<std::sync::Mutex<Vec<[f64; 4]>>>;
 
 impl WinCapture {
     /// Send frames of at most `edge` pixels on the long side.
     pub fn with_max_edge(mut self, edge: u32) -> WinCapture {
         self.max_edge = edge;
+        self
+    }
+
+    /// Paint what `covers` holds at the time of each frame black.
+    pub fn with_covers(mut self, covers: Covers) -> WinCapture {
+        self.covers = covers;
         self
     }
 
@@ -297,6 +307,7 @@ impl WinCapture {
             target,
             max_edge: frame::MAX_EDGE,
             changes: frame::Changes::default(),
+            covers: Covers::default(),
         })
     }
 
@@ -351,7 +362,8 @@ impl WinCapture {
         self.streams.get_mut(&hwnd).unwrap().latest(d3d)
     }
 
-    fn encode(&mut self, img: Bgra, owner: Option<TargetBinding>) -> Result<Frame, String> {
+    fn encode(&mut self, mut img: Bgra, region: [f64; 4], owner: Option<TargetBinding>) -> Result<Frame, String> {
+        frame::cover(&mut img, region, &self.covers.lock().unwrap_or_else(|e| e.into_inner()));
         let img = frame::fit(img, self.max_edge);
         let changed = self.changes.next(&img);
         Ok(Frame {
@@ -413,7 +425,7 @@ impl Capture for WinCapture {
             // Full screen: the monitor, cropped to the plan's region.
             let (img, rect) = self.monitor_stream(display)?;
             let img = frame::crop(img, [rect[0] as f64, rect[1] as f64], plan.region)?;
-            return self.encode(img, None);
+            return self.encode(img, plan.region, None);
         };
         // Private mode: only the bound instance's own windows, each from its
         // own capture item. Anything missing fails closed.
@@ -464,6 +476,6 @@ impl Capture for WinCapture {
             })
             .collect();
         let img = frame::composite(plan.region, &layers);
-        self.encode(img, Some(target))
+        self.encode(img, plan.region, Some(target))
     }
 }

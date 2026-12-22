@@ -135,6 +135,22 @@ pub fn crop(src: &Bgra, origin: [f64; 2], region: [f64; 4]) -> Result<Bgra, Stri
     })
 }
 
+/// Paint `rects` black. They are global pixels, like `region`, which `img` shows.
+pub fn cover(img: &mut Bgra, region: [f64; 4], rects: &[[f64; 4]]) {
+    for r in rects {
+        let local = [r[0] - region[0], r[1] - region[1], r[2], r[3]];
+        let Some([x, y, w, h]) = clamp_rect(local, img.width, img.height) else {
+            continue; // on another screen
+        };
+        for row in y..y + h {
+            let start = (row as usize * img.width as usize + x as usize) * 4;
+            for px in img.data[start..start + w as usize * 4].chunks_exact_mut(4) {
+                px.copy_from_slice(&[0, 0, 0, 255]);
+            }
+        }
+    }
+}
+
 /// One captured window of the target: its pixels and where they sit
 /// (global pixels, top-left), and the parts of it the plan keeps.
 pub struct Layer<'a> {
@@ -278,6 +294,23 @@ pub fn capture_unavailable(session: Option<u32>, supported: Result<bool, String>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_covered_field_is_black_and_the_rest_stays() {
+        let white = Bgra {
+            width: 10,
+            height: 4,
+            data: vec![255; 160],
+        };
+        let mut img = white.clone();
+        cover(&mut img, [100.0, 50.0, 10.0, 4.0], &[[102.0, 51.0, 3.0, 2.0], [500.0, 500.0, 9.0, 9.0]]);
+        let black = |x: usize, y: usize| img.data[(y * 10 + x) * 4] == 0;
+        assert!(black(2, 1) && black(4, 2));
+        assert!(!black(1, 1) && !black(5, 1) && !black(2, 0) && !black(2, 3));
+        let mut same = white.clone();
+        cover(&mut same, [0.0, 0.0, 10.0, 4.0], &[]);
+        assert_eq!(same, white);
+    }
 
     #[test]
     fn capture_in_session_zero_names_the_session_not_the_windows_version() {

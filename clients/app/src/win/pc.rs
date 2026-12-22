@@ -19,7 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::PCWSTR;
 
 use super::points::WinPoints;
-use super::{shell, wide};
+use super::{passwords, shell, wide};
 use crate::platform::{App, Opened, Platform, Points, Target, app_score};
 
 /// The picture sent to the model: enough to read, small enough to be quick.
@@ -176,7 +176,8 @@ impl Platform for Pc {
     }
 
     fn capture(&self, target: Option<TargetBinding>) -> Result<Box<dyn Capture>, String> {
-        Ok(Box::new(WinCapture::new(target)?.with_max_edge(MAX_EDGE)))
+        let capture = WinCapture::new(target)?.with_max_edge(MAX_EDGE);
+        Ok(Box::new(capture.with_covers(passwords::watch())))
     }
 
     fn accessibility(&self, background: bool) -> Result<Box<dyn Accessibility>, String> {
