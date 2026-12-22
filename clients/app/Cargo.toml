@@ -1,0 +1,69 @@
+[package]
+name = "freefall-app"
+description = "DriVon for Windows: tray app, voice, Live, overlay"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.92"
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[lib]
+name = "freefall_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "DriVon"
+path = "src/main.rs"
+
+[dependencies]
+freefall-client-core.workspace = true
+freefall-protocol.workspace = true
+freefall-lines.workspace = true
+freefall-windows.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+getrandom.workspace = true
+base64 = "=0.22.1"
+# The overlay is painted in software: tiny-skia for shapes, cosmic-text for
+# text in any script. Both are pure Rust and run in tests on any OS.
+tiny-skia = "=0.12.0"
+cosmic-text = "=0.19.0"
+
+[target.'cfg(windows)'.dependencies]
+tao = "=0.38.0"
+wry = "=0.58.2"
+tray-icon = "=0.28.0"
+cpal = "=0.18.2"
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "=0.62.2"
+features = [
+    "ApplicationModel_DataTransfer",
+    "Foundation",
+    "Foundation_Collections",
+    "Media_Core",
+    "Media_Playback",
+    "Media_SpeechSynthesis",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security_Credentials",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[build-dependencies]
+winresource = "=0.1.34"
