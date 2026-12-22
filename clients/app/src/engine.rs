@@ -94,6 +94,10 @@ pub trait Host: Send + Sync {
     /// Open the microphone. Dropping what comes back closes it.
     fn mic(&self, device: &str, to: Box<dyn FnMut(MicChunk) + Send>) -> Result<Box<dyn Any + Send>, String>;
     fn mics(&self) -> Vec<String>;
+    /// Windows' privacy setting lets desktop apps use a microphone.
+    fn mic_allowed(&self) -> bool {
+        true
+    }
     /// The agent's Live voice, 24 kHz mono PCM16.
     fn play(&self, pcm: Vec<u8>);
     /// Read a reply aloud with a Windows voice.
@@ -1158,6 +1162,8 @@ impl Engine {
                 self.save();
                 self.brain_up();
             }
+            // A page wants fresh facts: the state goes out after every request.
+            "look" => {}
             "quit" => self.quit = true,
             other => eprintln!("a window asked for something unknown: {other:?}"),
         }
@@ -1427,6 +1433,7 @@ impl Engine {
             "live_models": LIVE_MODELS,
             "languages": LANGUAGES,
             "mics": self.host.mics(),
+            "mic_allowed": self.host.mic_allowed(),
             "voices": self.host.voices(),
             "shortcuts": {"talk": show(&s.talk_key), "open": show(&s.open_key), "live": show(&s.live_key)},
             "shortcut_problems": self.key_problems,
@@ -1435,7 +1442,7 @@ impl Engine {
     }
 }
 
-const LANGUAGES: [(&str, &str); 12] = [
+const LANGUAGES: [(&str, &str); 13] = [
     ("", "Detect automatically"),
     ("en", "English"),
     ("es", "Spanish"),
@@ -1443,6 +1450,7 @@ const LANGUAGES: [(&str, &str); 12] = [
     ("de", "German"),
     ("pt", "Portuguese (Brazil)"),
     ("ar", "Arabic"),
+    ("bn", "Bangla"),
     ("hi", "Hindi"),
     ("zh", "Chinese"),
     ("ja", "Japanese"),

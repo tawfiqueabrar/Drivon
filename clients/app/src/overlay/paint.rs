@@ -33,11 +33,12 @@ impl Rgba {
 
 pub const WHITE: Rgba = Rgba(1.0, 1.0, 1.0, 1.0);
 pub const BLACK: Rgba = Rgba(0.0, 0.0, 0.0, 1.0);
-pub const CANOPY: Rgba = hex(0xFF6233);
-pub const CANOPY_HI: Rgba = hex(0xFF8F61);
-pub const HOLD: Rgba = hex(0xF2A600);
-pub const CUTAWAY: Rgba = hex(0xE3365A);
-pub const LANDED: Rgba = hex(0x1FA971);
+pub const BRAND: Rgba = hex(0x2F4DF5);
+pub const LIME: Rgba = hex(0xC8F03C);
+pub const NIGHT: Rgba = hex(0x10142B);
+pub const HOLD: Rgba = hex(0xE08A00);
+pub const ALERT: Rgba = hex(0xE5404F);
+pub const DONE: Rgba = hex(0x0E9F7E);
 
 #[derive(Debug, Clone, Copy)]
 pub struct Theme {
@@ -50,24 +51,24 @@ pub struct Theme {
 
 pub const LIGHT: Theme = Theme {
     surface: hex(0xFFFFFF),
-    sunken: hex(0xF2F3F5),
-    ink: hex(0x15171C),
-    ink2: hex(0x5A606C),
+    sunken: hex(0xF1F3FC),
+    ink: hex(0x10142B),
+    ink2: hex(0x565D7A),
     hairline: Rgba(0.0, 0.0, 0.0, 0.12),
 };
 
 pub const DARK: Theme = Theme {
-    surface: hex(0x1D1F26),
-    sunken: hex(0x15171C),
-    ink: hex(0xF3F4F7),
-    ink2: hex(0xA4A9B5),
+    surface: hex(0x181C33),
+    sunken: hex(0x10142B),
+    ink: hex(0xF2F4FF),
+    ink2: hex(0xA5ACCB),
     hairline: Rgba(1.0, 1.0, 1.0, 0.12),
 };
 
 /// The named and `#RRGGBB[AA]` colours of a drawing.
 pub fn draw_color(s: Option<&str>) -> Rgba {
     let Some(s) = s else {
-        return CANOPY;
+        return BRAND;
     };
     let named = match s {
         "red" => 0xFF3B30,
@@ -90,7 +91,7 @@ pub fn draw_color(s: Option<&str>) -> Rgba {
             return match (u32::from_str_radix(h, 16), h.len()) {
                 (Ok(v), 6) => hex(v),
                 (Ok(v), 8) => hex(v >> 8).a(f64::from(v & 0xff) / 255.0),
-                _ => CANOPY,
+                _ => BRAND,
             };
         }
     };
@@ -396,51 +397,35 @@ fn over(d: PremultipliedColorU8, r: u8, g: u8, b: u8, a: u8) -> PremultipliedCol
     .unwrap_or(d)
 }
 
-/// The companion's outline: a drop whose tip is at `tip`, leaning by `tilt`
-/// degrees; at scale 1 it is 28 wide, a circle of radius 9 around (16, 16).
-pub fn drop_shape(tip: Pt, scale: f64, tilt: f64, breath: f64) -> Vec<Pt> {
-    let (cx, cy, r) = (13.0, 13.0, 9.0 * (1.0 + 0.04 * breath));
-    let mut out = Vec::with_capacity(60);
-    // From the tip (0, 0) to the two points where the tangents touch.
-    let d = f64::hypot(cx, cy);
-    let to_tip = std::f64::consts::PI * 1.25;
-    let open = (r / d).acos() * 0.92;
-    let (a0, a1) = (to_tip + open, to_tip - open + std::f64::consts::TAU);
-    let p = |a: f64| (cx + r * a.cos(), cy + r * a.sin());
-    let curve = |from: (f64, f64), to: (f64, f64), out: &mut Vec<Pt>| {
-        for i in 1..8 {
-            let t = f64::from(i) / 8.0;
-            let (mx, my) = ((from.0 + to.0) / 2.0, (from.1 + to.1) / 2.0);
-            // Slightly hollow sides give the drop its neck.
-            let (kx, ky) = (mx + (cx - mx) * 0.10, my + (cy - my) * 0.10);
-            let u = 1.0 - t;
-            out.push(pt(
-                u * u * from.0 + 2.0 * u * t * kx + t * t * to.0,
-                u * u * from.1 + 2.0 * u * t * ky + t * t * to.1,
-            ));
-        }
-    };
-    out.push(pt(0.0, 0.0));
-    curve((0.0, 0.0), p(a0), &mut out);
-    for i in 0..=36 {
-        let q = p(a0 + (a1 - a0) * f64::from(i) / 36.0);
-        out.push(pt(q.0, q.1));
-    }
-    curve(p(a1), (0.0, 0.0), &mut out);
-    let (s, c) = tilt.to_radians().sin_cos();
-    for q in &mut out {
-        *q = pt(tip.x + (q.x * c - q.y * s) * scale, tip.y + (q.x * s + q.y * c) * scale);
-    }
-    out
+/// The companion: an arrowhead with a notch, whose tip is at `tip`, turned by
+/// `tilt` degrees; at scale 1 it is 24 wide and tall. The two halves meet in
+/// the fold from the tip to the notch.
+pub struct Arrow {
+    pub outline: [Pt; 4],
+    pub left: [Pt; 3],
+    pub right: [Pt; 3],
+    /// Where the badge sits, behind the notch.
+    pub badge: Pt,
 }
 
-/// The centre of the drop's round part.
-pub fn drop_center(tip: Pt, scale: f64, tilt: f64) -> Pt {
+pub fn arrow(tip: Pt, scale: f64, tilt: f64) -> Arrow {
     let (s, c) = tilt.to_radians().sin_cos();
-    pt(tip.x + 13.0 * (c - s) * scale, tip.y + 13.0 * (s + c) * scale)
+    let at = |x: f64, y: f64| pt(tip.x + (x * c - y * s) * scale, tip.y + (x * s + y * c) * scale);
+    // It points up and left, as the Windows pointer does.
+    let (top, left, notch, right) = (at(1.5, 1.5), at(9.5, 23.0), at(12.5, 12.5), at(23.0, 9.5));
+    Arrow {
+        outline: [top, left, notch, right],
+        left: [top, left, notch],
+        right: [top, notch, right],
+        badge: at(19.0, 19.0),
+    }
 }
 
-/// The outline's box.
-pub fn drop_bounds(tip: Pt, scale: f64, tilt: f64) -> Rect {
-    bounding(&drop_shape(tip, scale, tilt, 1.0))
+/// The box around the arrow and its badge.
+pub fn arrow_bounds(tip: Pt, scale: f64, tilt: f64) -> Rect {
+    let a = arrow(tip, scale, tilt);
+    let d = 7.0 * scale;
+    bounding(&a.outline)
+        .grow(2.0 * scale, 2.0 * scale)
+        .union(&rect(a.badge.x - d, a.badge.y - d, 2.0 * d, 2.0 * d))
 }

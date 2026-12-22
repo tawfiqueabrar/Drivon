@@ -33,6 +33,7 @@ const PATHS = {
   mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21",
   stop: "M8 8h8v8H8z",
   send: "M12 19V5M6 11l6-6 6 6",
+  check: "M5 12.500l4.500 4.500L19 7.500",
   clock: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2",
 };
 function icon(name) {
@@ -210,7 +211,7 @@ const PANES = {
   General: () => [
     item("How it acts", MODE_TEXT[S.settings.mode], segments("Mode", MODES, S.settings.mode, pickMode)),
     driveAsk(),
-    flag("Show the companion", "The orange drop next to your pointer that says what DriVon is doing.", "show_companion"),
+    flag("Show the companion", "The blue and lime arrow next to your pointer that says what DriVon is doing.", "show_companion"),
     flag("Companion follows the pointer", null, "follow_pointer"),
     flag("Start with Windows", "DriVon waits next to the clock after you sign in.", "autostart"),
   ],
@@ -303,64 +304,139 @@ function history() {
 
 // ------------------------------------------------------------ first run
 
-function onboarding() {
-  const s = S.settings;
-  const p = S.providers.find((x) => x.name === s.provider) || S.providers[0];
-  const steps = [
-    { title: "Talk to your PC, and it does the work", ok: true, next: "Set it up",
-      body: () => [
-        h("p", { class: "dim" }, "DriVon sees your screen, listens while you talk, and clicks and types for you. In Live it starts acting before you finish the sentence."),
-        h("p", { class: "dim" }, "To set it up you need one key from a model company. Google gives one for free.")] },
-    { title: "Pick the model that does the work", ok: !S.needs_key,
-      body: () => [
-        h("div", { class: "row" }, h("div", { class: "grow" }, choose("Model provider", S.providers.map((x) => [x.name, x.name]), p.name, (v) => set("provider", v)))),
-        h("p", { class: "dim" }, p.hint),
-        p.key ? keyRow(p) : p.key_url && h("div", {}, btn(p.name === "Local" ? "Get Ollama" : "How to sign in", () => send("link", { url: p.key_url }))),
-        S.live_needs_key && !S.needs_key && h("p", { class: "note" }, "This model cannot run Live, where DriVon acts while you talk. Add a Gemini or OpenAI key later in Settings to use it.")] },
-    { title: "What leaves this PC", ok: !!s.consent && S.recipients.every((r) => s.consent.includes(r)),
-      body: () => [
-        h("p", {}, S.recipients.length
-          ? `While you use it, DriVon sends your screen, your voice and the text of the app you are using to ${S.recipients.join(" and ")}. It sends nothing before you agree.`
-          : "Nothing. The model you picked runs on this PC."),
-        h("p", { class: "dim" }, "DriVon has no account and no server of its own. You can take this back in Settings, Privacy."),
-        s.consent && S.recipients.every((r) => s.consent.includes(r)) ? h("p", { class: "good" }, "You agreed.")
-          : h("div", {}, btn("Agree", () => send("consent", { on: true, live: true }), "main"))] },
-    { title: "How should it act?", ok: true,
-      body: () => [
-        [["background", "Background", "Clicks and types inside app windows while you keep using your mouse and keyboard. Some apps ignore it, and shortcuts like Ctrl+S do not work here."],
-          ["drive", "Drive", "Uses your real mouse and keyboard, so it works in every app. You can watch it work, and take over by touching the mouse."],
-          ["dry-run", "Dry-run", "Only shows what it would do. Good for a first look."]].map(([m, name, about]) =>
-          h("button", { class: "choice", role: "radio", "aria-checked": String(s.mode === m), "data-id": "mode" + m, onclick: () => pickMode(m) },
-            h("span", { class: "radio" }), h("span", {}, h("b", {}, name), h("p", { class: "small dim" }, about)))),
-        driveAsk()] },
-    { title: "Try it", ok: true, next: "Finish",
-      body: () => [
-        h("p", { class: "try" }, "Hold ", h("kbd", {}, S.shortcuts.talk), " and say: open Notepad and write hello."),
-        h("p", { class: "try" }, "Or press ", h("kbd", {}, S.shortcuts.live), " for Live, and just keep talking."),
-        h("div", { class: "card row" }, h("span", { class: "dot " + S.status }),
-          h("span", { class: "grow" }, S.live ? (S.heard || "Live is on. Say something.") : S.listening ? "Listening" : S.label || { ready: "Ready", starting: "Starting" }[S.status] || "Off"),
-          btn(S.live ? "Stop Live" : "Start Live", () => send("live", { on: !S.live }))),
-        S.answer && h("p", { class: "note pick" }, S.answer),
-        S.problem && h("p", { class: "note bad pick" }, S.problem),
-        S.shortcut_problems.length > 0 && h("p", { class: "warn" }, `Another program already uses ${S.shortcut_problems.join(" and ")}. Change it in Settings, Shortcuts.`),
-        h("p", { class: "small dim" }, "Esc twice stops everything. The microphone needs Windows' permission: ", link("open that setting", () => send("link", { url: "mic-settings" })), ".")] },
+// The same order as Freefall's setup: the model and who gets what, the
+// permissions, the voice, then an optional try. Skip never passes consent.
+const TABS = ["Model", "Permissions", "Voice", "Try it"];
+
+const agreed = () => !!S.settings.consent && S.recipients.every((r) => S.settings.consent.includes(r));
+
+function pickPage(p) {
+  return [
+    h("p", { class: "dim" }, "It plans every step DriVon takes. You use your own account or key; DriVon has none."),
+    L.demo ? [demo(), h("div", { class: "row small" }, h("span", { class: "dim grow" }, "A drawing. Nothing on your PC is seen, touched or sent."), link("Close", () => { L.demo = null; draw(); }))]
+      : h("div", {}, link("See how it works first", () => { L.demo = playDemo(); draw(); })),
+    h("div", { class: "agents", role: "radiogroup", "aria-label": "Model provider" }, S.providers.filter((x) => x.name !== "Demo").map((x) =>
+      h("button", { class: "choice", role: "radio", "aria-checked": String(x.name === p.name), "data-id": "agent" + x.name, onclick: () => set("provider", x.name) },
+        h("span", { class: "radio" }), h("span", {}, h("b", {}, x.name), x.name === "Gemini" && h("span", { class: "tag" }, "Free tier"), h("p", { class: "small dim" }, x.hint))))),
+    p.key ? keyRow(p) : p.key_url && h("div", {}, btn(p.name === "Local" ? "Get Ollama" : "How to sign in", () => send("link", { url: p.key_url }))),
+    S.live_needs_key && !S.needs_key && h("p", { class: "note" }, "This model cannot run Live, where DriVon acts while you talk. Add a Gemini or OpenAI key later in Settings to use it."),
+    h("div", { class: "small" }, p.name === "Demo" ? h("span", { class: "good" }, "Demo model picked: it only plans, and needs no key.") : link("Just looking? Use the Demo model", () => set("provider", "Demo"))),
   ];
-  const now = steps[L.step];
-  const last = L.step === steps.length - 1;
+}
+
+const sharePage = () => [
+  h("p", {}, S.recipients.length
+    ? `While you use it, DriVon sends your screen, your voice and the text of the app you are using to ${S.recipients.join(" and ")}. It sends nothing before you agree.`
+    : "Nothing. The model you picked runs on this PC."),
+  h("p", { class: "dim" }, "DriVon has no account and no server of its own. You can take this back in Settings, Privacy."),
+  agreed() ? h("p", { class: "good" }, "You agreed.") : h("div", {}, btn("Agree", () => send("consent", { on: true, live: true }), "main")),
+];
+
+const permissionsPage = () => [
+  h("p", { class: "dim" }, "Windows asks only about the microphone. Seeing the screen and clicking need no permission, so you decide here how far DriVon may go."),
+  item("Microphone", !S.mic_allowed ? "Windows blocks it. Turn on microphone access, and access for desktop apps." : S.mics.length ? "Allowed." : "Allowed, but no microphone is connected.",
+    S.mic_allowed && S.mics.length ? choose("Microphone", [["", "Windows default"], ...S.mics.map((v) => [v, v])], S.settings.microphone, (v) => set("microphone", v))
+      : btn("Open Windows Settings", () => send("link", { url: "mic-settings" }), S.mic_allowed ? "" : "main")),
+  h("h3", { style: "margin-top:6px" }, "How it acts"),
+  [["background", "Background", "Clicks and types inside app windows while you keep using your mouse and keyboard. Some apps ignore it, and shortcuts like Ctrl+S do not work here."],
+    ["drive", "Drive", "Uses your real mouse and keyboard, so it works in every app. Touch the mouse to take over."],
+    ["dry-run", "Dry-run", "Only shows what it would do. Good for a first look."]].map(([m, name, about]) =>
+    h("button", { class: "choice", role: "radio", "aria-checked": String(S.settings.mode === m), "data-id": "mode" + m, onclick: () => pickMode(m) },
+      h("span", { class: "radio" }), h("span", {}, h("b", {}, name), h("p", { class: "small dim" }, about)))),
+  driveAsk(),
+];
+
+const voicePage = () => [
+  h("p", { class: "try" }, "Hold ", h("kbd", {}, S.shortcuts.talk), " to talk, in any app."),
+  h("p", { class: "try" }, "Press ", h("kbd", {}, S.shortcuts.live), " for Live: it listens all the time and acts while you talk."),
+  S.shortcut_problems.length > 0 && h("p", { class: "warn" }, `Another program already uses ${S.shortcut_problems.join(" and ")}. Change it in Settings, Shortcuts.`),
+  h("div", {},
+    item("Live model", S.live_needs_key ? "This one still needs its company's key. You can add it later in Settings." : "Listens and acts while you talk.",
+      choose("Live model", S.live_models, S.settings.live_provider, (v) => set("live_provider", v))),
+    item("Language you speak", "For hold to talk. Live understands any language.", choose("Language", S.languages, S.settings.voice_language, (v) => set("voice_language", v))),
+    flag("Also read replies aloud", "Answers are always written on screen too.", "speak_replies")),
+];
+
+const tryPage = () => [
+  h("p", { class: "try" }, "Hold ", h("kbd", {}, S.shortcuts.talk), " and say: open Notepad and write hello."),
+  h("p", { class: "try" }, "Or start Live, and just keep talking."),
+  h("div", { class: "card row" }, h("span", { class: "dot " + S.status }),
+    h("span", { class: "grow" }, S.live ? (S.heard || "Live is on. Say something.") : S.listening ? "Listening" : S.label || { ready: "Ready", starting: "Starting" }[S.status] || "Off"),
+    btn(S.live ? "Stop Live" : "Start Live", () => send("live", { on: !S.live }))),
+  S.needs_key && h("p", { class: "note" }, "DriVon needs a model key before it can work. Go back to Model to add one, or do it later in Settings."),
+  S.answer && h("p", { class: "note pick" }, S.answer),
+  S.problem && h("p", { class: "note bad pick" }, S.problem),
+  flag("Start with Windows", "DriVon waits next to the clock after you sign in.", "autostart"),
+  h("p", { class: "small dim" }, "Esc twice stops everything, in every mode."),
+];
+
+function onboarding() {
+  const p = S.providers.find((x) => x.name === S.settings.provider) || S.providers[0];
+  const pages = [
+    { tab: 0, title: "Pick your model", ok: !S.needs_key, skip: S.needs_key, body: () => pickPage(p) },
+    { tab: 0, title: "What is sent, and to whom", ok: agreed() || S.recipients.length === 0, body: sharePage },
+    { tab: 1, title: "Let DriVon hear and act", ok: true, body: permissionsPage },
+    { tab: 2, title: "Talk to it", ok: true, body: voicePage },
+    { tab: 3, title: "Try it", ok: true, next: "Finish", body: tryPage },
+  ];
+  const now = pages[L.step];
+  const last = L.step === pages.length - 1;
   const go = (n) => {
     L.step = n;
+    L.demo = null;
     // The brain starts here, so the last step can be tried for real.
-    if (n === steps.length - 1) send("onboarded");
+    if (n === pages.length - 1) send("onboarded");
     draw();
   };
   return h("div", { class: "first" },
-    h("div", { class: "hero" }, [[18, 30, 90], [31, 12, 60], [68, 20, 80], [82, 44, 70]].map(([x, y, n]) =>
-      h("i", { class: "trail", style: `left:${x}%;top:${y}%;height:${n}px` })), h("img", { src: "icon.png", alt: "" })),
+    h("aside", { class: "rail" },
+      h("div", { class: "brand" }, h("img", { src: "icon.png", alt: "" }), "DriVon"),
+      h("ol", { "aria-label": "Setup" }, TABS.map((name, i) =>
+        h("li", { class: i < now.tab ? "past" : "", "aria-current": i === now.tab && "step" }, h("i", {}, i < now.tab ? icon("check") : String(i + 1)), name)))),
     h("div", { class: "body", "data-scroll": "step" + L.step }, h("h1", {}, now.title), now.body()),
     h("footer", {},
-      h("div", { class: "pips", role: "img", "aria-label": `Step ${L.step + 1} of ${steps.length}` }, steps.map((_, i) => h("i", { class: i === L.step ? "now" : "" }))),
+      now.skip && link("Skip for now", () => go(L.step + 1)),
       L.step > 0 && btn("Back", () => go(L.step - 1)),
       btn(now.next || "Continue", () => (last ? send("close") : go(L.step + 1)), "main", { disabled: !now.ok })));
+}
+
+// The example: words appear as they are spoken, and the note follows them.
+const SAID = "Open a note and write buy milk, bread and two lemons".split(" ");
+const demo = () => L.demo.el;
+function playDemo() {
+  const ns = "http://www.w3.org/2000/svg";
+  const arrow = document.createElementNS(ns, "svg");
+  arrow.setAttribute("viewBox", "-2 -2 28 28");
+  for (const [d, fill, line] of [["M1.5 1.5L9.5 23l3-10.5L23 9.5z", "#fff", 5], ["M1.5 1.5L9.5 23l3-10.5z", "#2f4df5", 1.5], ["M1.5 1.5l11 11L23 9.5z", "#c8f03c", 1.5]]) {
+    const e = document.createElementNS(ns, "path");
+    for (const [k, v] of Object.entries({ d, fill, stroke: fill, "stroke-width": line, "stroke-linejoin": "round" })) e.setAttribute(k, v);
+    arrow.append(e);
+  }
+  const text = h("div", { class: "page" });
+  const win = h("div", { class: "win" }, h("div", { class: "bar" }, "Notepad"), text);
+  const said = h("span");
+  const el = h("div", { class: "demo", role: "img", "aria-label": "Example: you say “open a note and write buy milk”, and the note is written while you speak." },
+    win, h("div", { class: "said" }, h("b", {}, "You: "), said), arrow);
+  const me = { el };
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const start = performance.now();
+  const ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+  const step = () => {
+    const t = still ? 6.5 : ((performance.now() - start) / 1000) % 8;
+    // One word every 0.4 s; the window comes at "note", the typing one word behind.
+    const n = Math.max(0, Math.floor((t - 0.3) / 0.4) + 1);
+    said.textContent = SAID.slice(0, n).join(" ");
+    text.textContent = SAID.slice(5, Math.max(5, n - 1 + (n > SAID.length ? 1 : 0))).join(" ");
+    const open = ease((t - 1.3) / 0.25);
+    win.style.opacity = open;
+    win.style.transform = `scale(${0.92 + 0.08 * open})`;
+    const w = el.clientWidth || 440;
+    const fly = ease((t - 1.5) / 0.5);
+    arrow.style.transform = `translate(${w * (0.86 - 0.36 * fly)}px, ${118 - 26 * fly - 34 * Math.sin(Math.PI * fly)}px)`;
+    if (!still) requestAnimationFrame(() => L.demo === me && step());
+  };
+  requestAnimationFrame(step);
+  return me;
 }
 
 // -------------------------------------------------------------- drawing
@@ -411,5 +487,7 @@ window.state = (changed) => {
   // The window was shown before there was anything to put the cursor in.
   if (first) requestAnimationFrame(() => window.shown());
 };
+// Back from Windows Settings: look at the microphone again.
+if (page === "onboarding") window.addEventListener("focus", () => ready && send("look"));
 window.shown = () => app.querySelector(".askbar input")?.focus();
 send("ready");

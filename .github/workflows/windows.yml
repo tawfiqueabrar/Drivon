@@ -140,7 +140,8 @@ jobs:
           RESULT: ${{ needs.app.result }}
         run: |
           gh release delete preview --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
-          gh release create preview DriVon-*.msi *.png --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          sha256sum DriVon-*.msi | tee SHA256SUMS.txt || true
+          gh release create preview DriVon-*.msi SHA256SUMS.txt *.png --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "DriVon preview" --notes "The newest build of main ($GITHUB_SHA). Its Windows tests: $RESULT."
 
   # A tag v1.2.3 puts the checked installer on the Releases page.

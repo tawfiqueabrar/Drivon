@@ -1,4 +1,4 @@
-//! The companion: a small drop that rests by the pointer, flies to where the
+//! The companion: a small arrow that rests by the pointer, flies to where the
 //! agent acts, and says what it is doing.
 
 use super::geom::{Pt, Rect, along, pt};

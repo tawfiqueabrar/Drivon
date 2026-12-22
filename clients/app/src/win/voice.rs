@@ -12,13 +12,46 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Sample, SampleFormat, Stream, StreamConfig};
 use windows::Media::SpeechSynthesis::SpeechSynthesizer;
 use windows::Storage::Streams::DataReader;
-use windows::core::HSTRING;
+use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
+use windows::core::{HSTRING, w};
 
 use crate::audio::{Feed, RATE, for_speakers};
 use crate::engine::MicChunk;
 
 fn name(d: &cpal::Device) -> String {
     d.description().map(|d| d.name().to_string()).unwrap_or_default()
+}
+
+/// Windows' privacy settings for the microphone: for the user, and for
+/// desktop apps. A value that is missing was never changed, so it allows.
+pub fn mic_allowed() -> bool {
+    let store = w!("Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone");
+    let desktop = w!(
+        "Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone\\NonPackaged"
+    );
+    [
+        (HKEY_LOCAL_MACHINE, store),
+        (HKEY_CURRENT_USER, store),
+        (HKEY_CURRENT_USER, desktop),
+    ]
+    .into_iter()
+    .all(|(root, key)| {
+        let mut value = [0u16; 16];
+        let mut bytes = size_of_val(&value) as u32;
+        // SAFETY: the buffer and its size in bytes belong together.
+        let r = unsafe {
+            RegGetValueW(
+                root,
+                key,
+                w!("Value"),
+                RRF_RT_REG_SZ,
+                None,
+                Some(value.as_mut_ptr().cast()),
+                Some(&mut bytes),
+            )
+        };
+        r.is_err() || !String::from_utf16_lossy(&value).starts_with("Deny")
+    })
 }
 
 pub fn mics() -> Vec<String> {

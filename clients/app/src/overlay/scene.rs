@@ -4,8 +4,8 @@ use super::board::{Board, Item};
 use super::buddy::{APPROVE_SETTLE, Buddy, Confirm, State};
 use super::geom::{Pt, Rect, arrow_control, edge_point, place_card, pt, rect, trim};
 use super::paint::{
-    BLACK, CANOPY, CANOPY_HI, CUTAWAY, Canvas, DARK, Fonts, HOLD, LANDED, LIGHT, Rgba, Span, Theme, WHITE, draw_color,
-    drop_bounds, drop_center, drop_shape, font, hex,
+    ALERT, BLACK, BRAND, Canvas, DARK, DONE, Fonts, HOLD, LIGHT, LIME, NIGHT, Rgba, Span, Theme, WHITE, arrow,
+    arrow_bounds, draw_color, font, hex,
 };
 
 /// Which window a buffer belongs to.
@@ -384,7 +384,7 @@ impl Scene {
         c.text_center(&mut self.fonts, "Don't", bf, no.center(), th.ink);
         // Approve is not live at once, and looks it.
         let ready = now - q.start >= APPROVE_SETTLE;
-        c.fill_round(yes, 16.0 * s, CANOPY.a(if ready { 1.0 } else { 0.45 }));
+        c.fill_round(yes, 16.0 * s, BRAND.a(if ready { 1.0 } else { 0.45 }));
         c.text_center(&mut self.fonts, "Approve", bf, yes.center(), WHITE);
         let mut hits = vec![(no, Hit::Deny)];
         if ready {
@@ -403,7 +403,7 @@ impl Scene {
         let b = &self.buddy;
         let (bounds, _) = self.display_at(b.tip);
         let state = b.state;
-        let body = drop_bounds(b.tip, s, b.tilt);
+        let body = arrow_bounds(b.tip, s, b.tilt);
         let mut area = body.grow(16.0 * s, 16.0 * s);
         for (p, _) in &b.trail {
             area = area.union(&rect(p.x, p.y, 24.0 * s, 24.0 * s));
@@ -411,7 +411,7 @@ impl Scene {
         if let Some((p, _)) = b.ripple {
             area = area.union(&rect(p.x - 30.0 * s, p.y - 30.0 * s, 60.0 * s, 60.0 * s));
         }
-        // The label pill, right of the drop (left of it at the screen's edge).
+        // The label pill, right of the arrow (left of it at the screen's edge).
         let lf = font(12.0 * s, 600);
         let pill = (!b.label.is_empty() && state != State::Idle && b.confirm.is_none()).then(|| {
             let w = self.fonts.measure(&[(&b.label, lf)], None).0;
@@ -450,101 +450,56 @@ impl Scene {
         let mut c = Canvas::new(area)?;
         let main = match state {
             State::Paused | State::Waiting => HOLD,
-            State::Error => CUTAWAY,
-            State::Done => LANDED,
-            _ => CANOPY,
+            State::Error => ALERT,
+            State::Done => DONE,
+            _ => BRAND,
         };
-        let center = drop_center(b.tip, s, b.tilt);
-        for (p, t) in &b.trail {
-            let k = 1.0 - (now - t) / 0.26;
-            let d = 9.0 * k * s;
-            c.fill_oval(
-                rect(p.x + 10.0 * s - d / 2.0, p.y + 10.0 * s - d / 2.0, d, d),
-                main.a(0.35 * k),
-            );
+        // The way it came: a ribbon that thins out behind it.
+        for (n, w) in b.trail.windows(2).enumerate() {
+            let k = 1.0 - (now - w[1].1) / 0.26;
+            let mid = |p: Pt| pt(p.x + 8.0 * s, p.y + 8.0 * s);
+            let color = if n % 2 == 0 { main } else { LIME };
+            c.line(&[mid(w[0].0), mid(w[1].0)], color.a(0.55 * k), 7.0 * k * s);
         }
+        // Where it acted: four corners that open around the point.
         if let Some((p, t)) = b.ripple {
             let k = ((now - t) / 0.5).clamp(0.0, 1.0);
-            let d = 2.0 * (4.0 + 22.0 * k) * s;
-            c.stroke_oval(
-                rect(p.x - d / 2.0, p.y - d / 2.0, d, d),
-                main.a(0.7 * (1.0 - k)),
-                2.0 * s,
-            );
-        }
-        if state == State::Listening {
-            for ring in 0..2 {
-                let k = (now * 0.8 + f64::from(ring) * 0.5).fract();
-                let d = 2.0 * (10.0 + (6.0 + 8.0 * b.level) * k) * s;
-                c.stroke_oval(
-                    rect(center.x - d / 2.0, center.y - d / 2.0, d, d),
-                    main.a(0.55 * (1.0 - k)),
-                    1.6 * s,
-                );
+            let (d, arm) = ((5.0 + 15.0 * k) * s, 6.0 * s);
+            for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                let q = pt(p.x + x * d, p.y + y * d);
+                let corner = [pt(q.x - x * arm, q.y), q, pt(q.x, q.y - y * arm)];
+                c.line(&corner, WHITE.a(0.8 * (1.0 - k)), 4.0 * s);
+                c.line(&corner, main.a(1.0 - k), 2.2 * s);
             }
         }
-        let breath = if state == State::Idle {
-            0.0
-        } else {
-            (now * 2.6).sin() * 0.5 + 0.5
-        };
         let shake = if state == State::Error && b.since(now) < 0.4 {
             (now * 60.0).sin() * 2.5 * s
         } else {
             0.0
         };
-        let tip = pt(b.tip.x + shake, b.tip.y);
-        let shape = drop_shape(tip, s, b.tilt, breath);
-        let low: Vec<Pt> = shape.iter().map(|p| pt(p.x, p.y + 1.5 * s)).collect();
-        c.stroke_shape(&low, BLACK.a(0.16), 5.0 * s);
-        c.stroke_shape(&shape, WHITE, 3.4 * s);
-        c.fill_shape(&shape, main);
-        // A soft light from the top left.
-        let hi = if main == CANOPY { CANOPY_HI } else { WHITE };
-        c.fill_oval(
-            rect(center.x + shake - 6.0 * s, center.y - 6.5 * s, 8.0 * s, 6.5 * s),
-            hi.a(if main == CANOPY { 0.75 } else { 0.25 }),
-        );
-        let m = pt(center.x + shake, center.y);
-        match state {
-            State::Thinking => {
-                for i in 0..3 {
-                    let k = ((now * 5.0 - f64::from(i) * 0.9).sin() * 0.5 + 0.5) * 0.7 + 0.3;
-                    let d = 3.4 * s;
-                    c.fill_oval(
-                        rect(m.x + (f64::from(i) - 1.0) * 5.0 * s - d / 2.0, m.y - d / 2.0, d, d),
-                        WHITE.a(k),
-                    );
-                }
-            }
-            State::Paused => {
-                for dx in [-3.2, 1.2] {
-                    c.fill_round(rect(m.x + dx * s, m.y - 3.6 * s, 2.2 * s, 7.2 * s), 1.0 * s, WHITE);
-                }
-            }
-            State::Error => {
-                c.fill_round(rect(m.x - 1.2 * s, m.y - 4.6 * s, 2.4 * s, 5.8 * s), 1.2 * s, WHITE);
-                c.fill_oval(rect(m.x - 1.4 * s, m.y + 2.2 * s, 2.8 * s, 2.8 * s), WHITE);
-            }
-            State::Done => c.line(
-                &[
-                    pt(m.x - 3.8 * s, m.y + 0.2 * s),
-                    pt(m.x - 1.0 * s, m.y + 3.0 * s),
-                    pt(m.x + 4.0 * s, m.y - 3.0 * s),
-                ],
-                WHITE,
-                2.2 * s,
-            ),
-            State::Waiting => c.text_center(&mut self.fonts, "?", font(12.0 * s, 800), m, WHITE),
-            _ => {}
+        let a = arrow(pt(b.tip.x + shake, b.tip.y), s, b.tilt);
+        let low = a.outline.map(|p| pt(p.x, p.y + 1.5 * s));
+        c.stroke_shape(&low, BLACK.a(0.16), 7.0 * s);
+        c.stroke_shape(&a.outline, WHITE, 5.6 * s);
+        // One half lit, one in the brand's colour. The state recolours both.
+        let lit = if main == BRAND { LIME } else { main };
+        for (half, color) in [(&a.left, main), (&a.right, lit)] {
+            c.stroke_shape(half, color, 2.0 * s);
+            c.fill_shape(half, color);
+        }
+        if main != BRAND {
+            c.fill_shape(&a.right, WHITE.a(0.35));
+        }
+        if state != State::Idle {
+            self.badge(&mut c, a.badge, main, now, s);
         }
         let mut hits = Vec::new();
         if let Some((r, stop)) = pill {
-            c.shadow(r, r.h / 2.0, 5.0 * s, 0.22);
-            c.fill_round(r, r.h / 2.0, hex(0x1B1D23).a(0.94));
-            c.stroke_round(r.grow(-0.5, -0.5), r.h / 2.0, WHITE.a(0.14), 1.0);
+            c.shadow(r, 8.0 * s, 5.0 * s, 0.22);
+            c.fill_round(r, 8.0 * s, NIGHT.a(0.95));
+            c.stroke_round(r.grow(-0.5, -0.5), 8.0 * s, WHITE.a(0.14), 1.0);
             let d = 7.0 * s;
-            c.fill_oval(rect(r.x + 10.0 * s, r.center().y - d / 2.0, d, d), main);
+            c.fill_oval(rect(r.x + 10.0 * s, r.center().y - d / 2.0, d, d), lit);
             let h = self.fonts.measure(&[(&self.buddy.label, lf)], None).1;
             c.text(
                 &mut self.fonts,
@@ -582,6 +537,72 @@ impl Scene {
             hits,
         })
     }
+
+    /// The small disc on the arrow that says what goes on.
+    fn badge(&mut self, c: &mut Canvas, m: Pt, main: Rgba, now: f64, s: f64) {
+        let disc = |c: &mut Canvas, r: f64, color: Rgba| {
+            c.fill_oval(rect(m.x - r * s, m.y - r * s, 2.0 * r * s, 2.0 * r * s), color);
+        };
+        disc(c, 8.2, WHITE);
+        disc(c, 6.8, if main == BRAND { NIGHT } else { main });
+        match self.buddy.state {
+            State::Listening => {
+                // Bars that follow the voice.
+                for (i, rest) in [2.6, 4.4, 2.6].into_iter().enumerate() {
+                    let i = i as f64;
+                    let wave = (now * 9.0 + i * 1.7).sin() * 0.5 + 0.5;
+                    let h = (rest + (1.0 + 5.0 * self.buddy.level) * wave).min(9.0) * s;
+                    let x = m.x + ((i - 1.0) * 3.0 - 0.9) * s;
+                    c.fill_round(rect(x, m.y - h / 2.0, 1.8 * s, h), 0.9 * s, LIME);
+                }
+            }
+            State::Thinking => {
+                let turn = now * 6.0;
+                let arc: Vec<Pt> = (0..=16)
+                    .map(|i| {
+                        let a = turn + f64::from(i) / 16.0 * 4.2;
+                        pt(m.x + 3.6 * s * a.cos(), m.y + 3.6 * s * a.sin())
+                    })
+                    .collect();
+                c.line(&arc, LIME, 1.9 * s);
+            }
+            State::Working => {
+                // A chevron that drives forward.
+                let k = (now * 1.8).fract();
+                let x = m.x + (k - 0.5) * 3.0 * s;
+                let glow = (k * std::f64::consts::PI).sin() * 0.5 + 0.5;
+                c.line(
+                    &[
+                        pt(x - 1.6 * s, m.y - 3.0 * s),
+                        pt(x + 1.6 * s, m.y),
+                        pt(x - 1.6 * s, m.y + 3.0 * s),
+                    ],
+                    LIME.a(glow),
+                    2.1 * s,
+                );
+            }
+            State::Paused => {
+                for dx in [-2.7, 0.8] {
+                    c.fill_round(rect(m.x + dx * s, m.y - 3.0 * s, 1.9 * s, 6.0 * s), 0.8 * s, WHITE);
+                }
+            }
+            State::Error => {
+                c.fill_round(rect(m.x - 1.0 * s, m.y - 4.0 * s, 2.0 * s, 4.8 * s), 1.0 * s, WHITE);
+                c.fill_oval(rect(m.x - 1.2 * s, m.y + 1.8 * s, 2.4 * s, 2.4 * s), WHITE);
+            }
+            State::Done => c.line(
+                &[
+                    pt(m.x - 3.1 * s, m.y + 0.2 * s),
+                    pt(m.x - 0.8 * s, m.y + 2.5 * s),
+                    pt(m.x + 3.3 * s, m.y - 2.4 * s),
+                ],
+                WHITE,
+                2.0 * s,
+            ),
+            State::Waiting => c.text_center(&mut self.fonts, "?", font(10.0 * s, 800), m, WHITE),
+            State::Idle => {}
+        }
+    }
 }
 
 fn panel(c: &mut Canvas, r: Rect, radius: f64, th: Theme, s: f64) {
@@ -600,13 +621,13 @@ fn cross(c: &mut Canvas, p: Pt, d: f64, color: Rgba, w: f64) {
 }
 
 fn logo(c: &mut Canvas, p: Pt, s: f64, color: Rgba) {
-    c.fill_shape(&drop_shape(p, s, 0.0, 0.0), color);
+    c.fill_shape(&arrow(p, s, 0.0).outline, color);
 }
 
 fn pill(c: &mut Canvas, f: &mut Fonts, text: &str, r: Rect, color: Rgba, s: f64) {
-    c.shadow(r, r.h / 2.0, 4.0 * s, 0.25);
-    c.fill_round(r, r.h / 2.0, color);
-    c.stroke_round(r, r.h / 2.0, WHITE.a(0.85), 1.0 * s);
+    c.shadow(r, 7.0 * s, 4.0 * s, 0.25);
+    c.fill_round(r, 7.0 * s, color);
+    c.stroke_round(r, 7.0 * s, WHITE.a(0.85), 1.0 * s);
     // Every label wears the app's mark, so a page cannot pass one off as its own.
     logo(c, pt(r.x + 8.0 * s, r.center().y - 6.5 * s), 0.6 * s, WHITE);
     let font = font(12.5 * s, 600);

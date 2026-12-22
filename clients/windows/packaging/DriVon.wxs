@@ -16,7 +16,8 @@
       UpgradeCode="B7A1F1D2-6C0E-4E0B-9B53-2F5C7D0A9E41"
       Scope="perMachine"
       Compressed="yes">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of DriVon is already installed." />
+    <!-- Two builds of one version replace each other, too. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of DriVon is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
     <!-- Apps and features: icon and link. WixUI_Minimal sets ARPNOMODIFY itself. -->

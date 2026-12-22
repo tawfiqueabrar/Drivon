@@ -1,3 +1,5 @@
+<img src="clients/app/icon.svg" width="88" alt="">
+
 # DriVon
 
 Talk to your Windows PC, and it does the work. DriVon sees your screen,
@@ -13,11 +15,18 @@ around them. Windows 10 (version 2004 or later) and Windows 11, 64-bit.
 
 1. Download `DriVon-<version>-x64.msi` from
    [Releases](https://github.com/tawfiqueabrar/Drivon/releases) and open it.
+   To check the download, compare `Get-FileHash DriVon-*.msi` with
+   `SHA256SUMS.txt` on the same page.
 2. The installer is not code-signed yet, so Windows may say it protected your
    PC. Choose **More info**, then **Run anyway**.
-3. DriVon opens and asks for one key. A
-   [Gemini key](https://aistudio.google.com/apikey) has a free tier and also
-   runs Live.
+3. DriVon opens its setup:
+   1. **Model**: pick who does the thinking and paste one key. A
+      [Gemini key](https://aistudio.google.com/apikey) has a free tier and also
+      runs Live. The next page names every company that gets your screen or
+      voice, and nothing is sent before you agree.
+   2. **Permissions**: the microphone, and how far DriVon may go.
+   3. **Voice**: the keys to hold or press, and the language you speak.
+   4. **Try it**: say your first task.
 
 DriVon then waits next to the clock.
 

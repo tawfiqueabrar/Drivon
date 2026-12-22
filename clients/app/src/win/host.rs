@@ -121,6 +121,9 @@ impl Host for WinHost {
         self.shortcuts.set(keys)
     }
 
+    fn mic_allowed(&self) -> bool {
+        voice::mic_allowed()
+    }
     fn autostart(&self, on: bool) -> Result<(), String> {
         autostart::set(on)
     }
