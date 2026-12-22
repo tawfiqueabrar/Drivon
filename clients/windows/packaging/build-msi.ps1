@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-  Build the Freefall MSI for Windows x64: the client and the bundled brain.
+  Build the DriVon installer for Windows x64: the app and its bundled brain.
 
 .DESCRIPTION
-  1. cargo build --locked --release of freefall-windows.
+  1. cargo build --locked --release of DriVon.exe.
   2. The python.org Windows embeddable Python (pinned version and SHA-256
      below). Its python.exe, DLLs and .pyd files are signed by the Python
      Software Foundation, so Windows Smart App Control (signed or reputable
@@ -15,7 +15,7 @@
      (--require-hashes --no-deps, wheels only, PyPI only, no pip config), then
      the brain built offline from this checkout, by a host Python of the same
      minor version (the embeddable one has no pip).
-  4. WiX Toolset 5 (pinned) builds out\Freefall-<version>-x64.msi.
+  4. WiX Toolset 5 (pinned) builds out\DriVon-<version>-x64.msi.
 
   It builds a file. It does not sign, upload or publish anything. It prints
   the shipped executables, DLLs and .pyd files that are not signed (the
@@ -46,9 +46,9 @@ $Out = Join-Path $Here "out"
 $Stage = Join-Path $Out "stage"
 
 if (Test-Path -LiteralPath $Stage) { Remove-Item -LiteralPath $Stage -Recurse -Force }
-New-Item -ItemType Directory -Force -Path (Join-Path $Stage "bin"), (Join-Path $Stage "brain") | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $Stage "brain") | Out-Null
 
-Write-Host "1/4 client (release)"
+Write-Host "1/4 app (release)"
 # No build-machine paths in the binary: panic locations name the checkout
 # and the cargo registry (which holds the user name); map both to neutral names.
 # The C runtime is linked in (crt-static): a clean Windows has no Visual C++
@@ -59,14 +59,14 @@ $CargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME ".c
 $PreviousRustFlags = $env:RUSTFLAGS
 try {
   $env:RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$Root=freefall --remap-path-prefix=$CargoHome=cargo"
-  cargo build --locked --release --manifest-path (Join-Path $Root "clients\Cargo.toml") -p freefall-windows --bin freefall-windows
+  cargo build --locked --release --manifest-path (Join-Path $Root "clients\Cargo.toml") -p freefall-app --bin DriVon
   if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 } finally {
   $env:RUSTFLAGS = $PreviousRustFlags
 }
-Copy-Item -LiteralPath (Join-Path $Root "clients\target\release\freefall-windows.exe") -Destination (Join-Path $Stage "bin")
-& $HostPython -I (Join-Path $Root "scripts\ci\check_msi.py") imports (Join-Path $Stage "bin\freefall-windows.exe")
-if ($LASTEXITCODE -ne 0) { throw "the client needs a Visual C++ runtime DLL (see above)" }
+Copy-Item -LiteralPath (Join-Path $Root "clients\target\release\DriVon.exe") -Destination $Stage
+& $HostPython -I (Join-Path $Root "scripts\ci\check_msi.py") imports (Join-Path $Stage "DriVon.exe")
+if ($LASTEXITCODE -ne 0) { throw "the app needs a Visual C++ runtime DLL (see above)" }
 
 Write-Host "2/4 python.org embeddable Python $PythonVersion, checked and signed"
 $PythonUrl = "https://www.python.org/ftp/python/$PythonVersion/python-$PythonVersion-embed-amd64.zip"
@@ -233,17 +233,7 @@ if ($LASTEXITCODE -ne 0) { throw "the bundled brain does not import" }
 # What mcp needs of the pruned pywin32 (Job Objects for stdio child processes).
 & $Python -I -B -c "import pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; print('pywin32 ok')"
 if ($LASTEXITCODE -ne 0) { throw "pywin32 as pruned does not import" }
-# The launchers: freefall.cmd (the Start menu entry) starts the brain through
-# freefall-brain.cmd and asks for tasks; bin\freefall-brain.cmd runs that one
-# from PATH, which holds only bin\ (public #1105). cmd.exe runs them, so no
-# new program ships. Written with CRLF line ends: cmd can miss a `goto` label
-# in a file with LF only, whatever the checkout's line ends are.
 function Test-Ascii([string] $Text) { -not @($Text.ToCharArray() | Where-Object { [int] $_ -gt 127 }) }
-foreach ($Launcher in @("freefall.cmd", "freefall-brain.cmd", "bin\freefall-brain.cmd")) {
-  $Text = [IO.File]::ReadAllText((Join-Path $Here $Launcher))
-  if (-not (Test-Ascii $Text)) { throw "$Launcher must be ASCII" }
-  [IO.File]::WriteAllText((Join-Path $Stage $Launcher), ($Text -replace "`r?`n", "`r`n"), [Text.Encoding]::ASCII)
-}
 Copy-Item -LiteralPath (Join-Path $Root "LICENSE") -Destination (Join-Path $Stage "LICENSE.txt")
 # The installer's license page needs RTF: the LICENSE text, escaped, one
 # paragraph per line.
@@ -255,18 +245,17 @@ $Body = $LicenseText.Replace('\', '\\').Replace('{', '\{').Replace('}', '\}') -r
 
 # Nothing in the package may name the checkout or the stage folder: fail the
 # build if any file does. The cargo home (the build user's profile) is checked
-# in the files we build ourselves: the client, the brain's own package, its
-# dist-info and the launcher. Not in the prebuilt PyPI wheels: their Rust
+# in the files we build ourselves: the app, the brain's own package and its
+# dist-info. Not in the prebuilt PyPI wheels: their Rust
 # extensions (cryptography, pydantic-core, rpds-py) are built by their
 # maintainers on GitHub-hosted runners and carry that runner's
 # C:\Users\runneradmin\.cargo paths, the same string as this runner's cargo
 # home but not this machine.
 $Needles = @($Root, $Stage) | ForEach-Object { $_; $_.Replace('\', '/') } | Select-Object -Unique
 $CargoNeedles = @($CargoHome) | ForEach-Object { $_; $_.Replace('\', '/') } | Select-Object -Unique
-$Own = @(Get-ChildItem -LiteralPath (Join-Path $Stage "bin") -Recurse -File) +
+$Own = @(Get-Item -LiteralPath (Join-Path $Stage "DriVon.exe")) +
   @(Get-ChildItem -LiteralPath $SitePackages -Directory | Where-Object { $_.Name -eq "freefall" -or $_.Name -like "freefall-*.dist-info" } |
-    Get-ChildItem -Recurse -File) +
-  @(Get-Item -LiteralPath (Join-Path $Stage "freefall-brain.cmd"))
+    Get-ChildItem -Recurse -File)
 if ($Own.Count -lt 3) { throw "the files to check for the cargo home were not found" }
 $Hits = @(Get-ChildItem -LiteralPath $Stage -Recurse -File | Select-String -SimpleMatch -Pattern $Needles -List) +
   @($Own | Select-String -SimpleMatch -Pattern $CargoNeedles -List)
@@ -275,7 +264,7 @@ if ($Hits) {
   throw "build-machine paths left in the package (see above)"
 }
 
-# What still ships unsigned: the client (until it has a code-signing
+# What still ships unsigned: the app (until it has a code-signing
 # certificate) and the compiled parts of some dependency wheels. Smart App
 # Control judges these by reputation, not signature.
 $Unsigned = @(Get-ChildItem -LiteralPath $Stage -Recurse -File | Where-Object $PeFilter |
@@ -292,7 +281,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $Tools "wix.exe"))) {
   if ($LASTEXITCODE -ne 0) { throw "cannot install WiX $WixVersion" }
 }
 $Wix = Join-Path $Tools "wix.exe"
-$Msi = Join-Path $Out "Freefall-$Version-x64.msi"
+$Icon = Join-Path $Root "clients\app\icon.ico"
+$Msi = Join-Path $Out "DriVon-$Version-x64.msi"
 # The UI extension (license, progress and last pages), pinned to the WiX
 # version, in a cache under out\ (wix reads .wix\extensions in the current
 # folder) so no extension from this machine's global cache is used.
@@ -301,8 +291,8 @@ Push-Location -LiteralPath $Out
 try {
   & $Wix extension add $UiExt
   if ($LASTEXITCODE -ne 0) { throw "cannot add $UiExt" }
-  & $Wix build (Join-Path $Here "Freefall.wxs") -arch x64 -ext $UiExt `
-    -d "Version=$Version" -d "StageDir=$Stage" -d "LicenseRtf=$LicenseRtf" -o $Msi
+  & $Wix build (Join-Path $Here "DriVon.wxs") -arch x64 -ext $UiExt `
+    -d "Version=$Version" -d "StageDir=$Stage" -d "LicenseRtf=$LicenseRtf" -d "Icon=$Icon" -o $Msi
   if ($LASTEXITCODE -ne 0) { throw "wix build failed" }
 } finally {
   Pop-Location

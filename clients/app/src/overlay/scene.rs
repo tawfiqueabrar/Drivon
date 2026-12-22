@@ -38,6 +38,9 @@ pub struct Surface {
     pub hits: Vec<(Rect, Hit)>,
 }
 
+/// Where a card was drawn, whether it takes clicks yet, and its buttons.
+type SeenCard = (Rect, bool, Vec<(Rect, Hit)>);
+
 pub struct Scene {
     pub buddy: Buddy,
     pub board: Board,
@@ -51,7 +54,7 @@ pub struct Scene {
     pub share_ink: bool,
     ink_seen: Option<(u64, usize)>,
     ink_rect: Rect,
-    cards_seen: std::collections::HashMap<u64, (Rect, bool, Vec<(Rect, Hit)>)>,
+    cards_seen: std::collections::HashMap<u64, SeenCard>,
     /// Set by a change that must repaint everything.
     pub dirty: bool,
 }

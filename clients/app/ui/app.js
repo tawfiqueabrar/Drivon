@@ -119,7 +119,7 @@ function popover() {
       h("p", {}, `${keyFor.name} needs a key before DriVon can work.`),
       h("div", {}, btn("Add a key", () => send("show", { page: "settings" }), "main"))),
 
-    h("form", { class: "ask", onsubmit: (e) => { e.preventDefault(); ask(); } },
+    h("form", { class: "askbar", onsubmit: (e) => { e.preventDefault(); ask(); } },
       field("ask", { placeholder: "Ask DriVon to do something", "aria-label": "Ask DriVon to do something", typed: () => {
         const full = !!L.draft.ask;
         if (full !== L.full) { L.full = full; draw(); }
@@ -310,7 +310,7 @@ function onboarding() {
     { title: "Talk to your PC, and it does the work", ok: true, next: "Set it up",
       body: () => [
         h("p", { class: "dim" }, "DriVon sees your screen, listens while you talk, and clicks and types for you. In Live it starts acting before you finish the sentence."),
-        h("p", { class: "dim" }, "Setup takes about two minutes. You need one key from a model company. Google gives one for free.")] },
+        h("p", { class: "dim" }, "To set it up you need one key from a model company. Google gives one for free.")] },
     { title: "Pick the model that does the work", ok: !S.needs_key,
       body: () => [
         h("div", { class: "row" }, h("div", { class: "grow" }, choose("Model provider", S.providers.map((x) => [x.name, x.name]), p.name, (v) => set("provider", v)))),
@@ -408,5 +408,5 @@ window.state = (changed) => {
   ready = ready || !!S.settings;
   later();
 };
-window.shown = () => app.querySelector(".ask input")?.focus();
+window.shown = () => app.querySelector(".askbar input")?.focus();
 send("ready");

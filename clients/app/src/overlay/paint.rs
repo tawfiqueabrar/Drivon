@@ -387,7 +387,7 @@ pub fn drop_shape(tip: Pt, scale: f64, tilt: f64, breath: f64) -> Vec<Pt> {
     let (cx, cy, r) = (13.0, 13.0, 9.0 * (1.0 + 0.04 * breath));
     let mut out = Vec::with_capacity(60);
     // From the tip (0, 0) to the two points where the tangents touch.
-    let d = (cx * cx + cy * cy as f64).sqrt();
+    let d = f64::hypot(cx, cy);
     let to_tip = std::f64::consts::PI * 1.25;
     let open = (r / d).acos() * 0.92;
     let (a0, a1) = (to_tip + open, to_tip - open + std::f64::consts::TAU);

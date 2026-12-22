@@ -1,0 +1,70 @@
+<!--
+  DriVon for Windows: the app and its bundled brain (python.org's signed
+  embeddable CPython with the brain and its pinned dependencies). WiX Toolset 5
+  and its UI extension, built by build-msi.ps1, which stages the files and
+  passes the variables below.
+  Per-machine install into Program Files, with one Start menu entry. The
+  installer shows the licence, progress, and a last page that can start DriVon.
+  check-msi.ps1 installs it on a clean machine, checks it and removes it.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package
+      Name="DriVon"
+      Manufacturer="DriVon"
+      Version="$(var.Version)"
+      UpgradeCode="B7A1F1D2-6C0E-4E0B-9B53-2F5C7D0A9E41"
+      Scope="perMachine"
+      Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of DriVon is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Apps and features: icon and link. WixUI_Minimal sets ARPNOMODIFY itself. -->
+    <Icon Id="DriVonIcon" SourceFile="$(var.Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="DriVonIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/tawfiqueabrar/Drivon" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="DriVon" />
+    </StandardDirectory>
+
+    <!-- Everything build-msi.ps1 staged: DriVon.exe, brain\, LICENSE.txt. -->
+    <ComponentGroup Id="Staged" Directory="INSTALLFOLDER">
+      <Files Include="$(var.StageDir)\**" />
+    </ComponentGroup>
+
+    <!-- For all users. A shortcut's component needs a registry key path under
+         HKCU (ICE43), as in WiX's own Start menu example. -->
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuEntry" Guid="0E9B7C55-7B0D-4F0C-8E57-5B1B5E0C6A32">
+        <Shortcut Id="DriVonStart"
+                  Name="DriVon"
+                  Description="Talk to your PC, and it does the work"
+                  Target="[INSTALLFOLDER]DriVon.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\DriVon" Name="StartMenuEntry" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="DriVon" Level="1">
+      <ComponentGroupRef Id="Staged" />
+      <ComponentRef Id="StartMenuEntry" />
+    </Feature>
+
+    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+    <SetProperty Id="WIXUI_EXITDIALOGOPTIONALTEXT"
+                 Value="DriVon is installed in [INSTALLFOLDER]. It waits next to the clock, and in the Start menu."
+                 After="CostFinalize"
+                 Sequence="ui" />
+
+    <!-- The last page can start DriVon, as the user who ran the installer. -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Start DriVon now" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="StartDriVon" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]DriVon.exe&quot;" Return="asyncNoWait" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="StartDriVon"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+    </UI>
+  </Package>
+</Wix>

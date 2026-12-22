@@ -20,7 +20,7 @@ spec = importlib.util.spec_from_file_location("check_msi", ROOT / "scripts" / "c
 check_msi = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check_msi)
 
-BIN, BRAIN, PY = "dBin", "dBrain", "dPy"
+BRAIN, PY = "dBrain", "dPy"
 
 
 def rows(*cols: str):
@@ -38,32 +38,28 @@ def good() -> dict:
             d("TARGETDIR", "", "SourceDir"),
             d("ProgramFiles64Folder", "TARGETDIR", "PFiles64"),
             d("ProgramMenuFolder", "TARGETDIR", "."),
-            d("INSTALLFOLDER", "ProgramFiles64Folder", "Freefall"),
-            d(BIN, "INSTALLFOLDER", "bin"),
+            d("INSTALLFOLDER", "ProgramFiles64Folder", "DriVon"),
             d(BRAIN, "INSTALLFOLDER", "brain"),
             d(PY, BRAIN, "pyth~1|python"),
         ],
         "Component": [
-            c(k, v) for k, v in (("cLaunch", "INSTALLFOLDER"), ("cBrain", "INSTALLFOLDER"), ("cLic", "INSTALLFOLDER"))
-        ]
-        + [c("cBinBrain", BIN), c("cExe", BIN), c("cPy", PY)],
+            c("cExe", "INSTALLFOLDER"),
+            c("cLic", "INSTALLFOLDER"),
+            c("cPy", PY),
+        ],
         "File": [
-            f("fLaunch", "cLaunch", "abcd.cmd|freefall.cmd"),
-            f("fBrain", "cBrain", "efgh.cmd|freefall-brain.cmd"),
+            f("fExe", "cExe", "mnop.exe|DriVon.exe"),
             f("fLic", "cLic", "LICENSE.txt"),
-            f("fBinBrain", "cBinBrain", "ijkl.cmd|freefall-brain.cmd"),
-            f("fExe", "cExe", "mnop.exe|freefall-windows.exe"),
             f("fPy", "cPy", "python.exe"),
         ],
         "Shortcut": [
             {
-                "Shortcut": "FreefallStart",
+                "Shortcut": "DriVonStart",
                 "Directory_": "ProgramMenuFolder",
-                "Name": "Freefall",
-                "Target": "[INSTALLFOLDER]freefall.cmd",
+                "Name": "DriVon",
+                "Target": "[INSTALLFOLDER]DriVon.exe",
             }
         ],
-        "Environment": [{"Environment": "FreefallPath", "Name": "=-*PATH", "Value": "[~];[INSTALLFOLDER]bin"}],
         "Dialog": [{"Dialog": n} for n in ("WelcomeEulaDlg", "ProgressDlg", "ExitDialog", "FatalError")],
         "InstallUISequence": [{"Action": n} for n in ("CostFinalize", "WelcomeEulaDlg", "ProgressDlg", "ExitDialog")],
         "CustomAction": [
@@ -71,54 +67,27 @@ def good() -> dict:
                 "Action": "SetWIXUI_EXITDIALOGOPTIONALTEXT",
                 "Type": "51",
                 "Source": "WIXUI_EXITDIALOGOPTIONALTEXT",
-                "Target": "Freefall is installed in [INSTALLFOLDER]. Start it from the Start menu: Freefall.",
+                "Target": "DriVon is installed in [INSTALLFOLDER].",
             }
         ],
-        "Property": [{"Property": "UpgradeCode", "Value": "{8CE23E8A-4ACA-422D-93C7-FC73103F1D20}"}],
+        "Property": [{"Property": "UpgradeCode", "Value": "{B7A1F1D2-6C0E-4E0B-9B53-2F5C7D0A9E41}"}],
     }
-
-
-def v020() -> dict:
-    """What the published v0.2.0 MSI holds: no launchers, Shortcut, Dialog or CustomAction table."""
-    t = good()
-    t["File"] = [r for r in t["File"] if r["File"] not in ("fLaunch", "fBinBrain")]
-    for name in ("Shortcut", "Dialog", "CustomAction"):
-        del t[name]
-    t["InstallUISequence"] = [{"Action": "CostFinalize"}, {"Action": "ExecuteAction"}]
-    return t
 
 
 def test_a_complete_package_passes():
     assert check_msi.problems(good()) == []
     paths = check_msi.install_paths(good())
-    assert paths["fPy"] == "brain\\python\\python.exe" and paths["fLaunch"] == "freefall.cmd"
-
-
-def test_the_v020_package_fails_on_every_missing_piece():
-    found = "\n".join(check_msi.problems(v020()))
-    for needle in (
-        "no freefall.cmd",
-        "no bin\\freefall-brain.cmd",
-        "no Shortcut table",
-        "ExitDialog",
-        "WelcomeEulaDlg",
-    ):
-        assert needle in found, needle
-    # What v0.2.0 did ship is not reported.
-    assert "LICENSE.txt" not in found and "PATH" not in found and "UpgradeCode" not in found
+    assert paths["fPy"] == "brain\\python\\python.exe" and paths["fExe"] == "DriVon.exe"
 
 
 @pytest.mark.parametrize(
     ("change", "needle"),
     [
-        (lambda t: t["File"].pop(0), "no freefall.cmd"),
-        # The brain launcher in the top folder only: not found by name on PATH.
-        (lambda t: t["File"].pop(3), "no bin\\freefall-brain.cmd"),
-        (lambda t: t["File"].pop(5), "brain\\python\\python.exe"),
-        (lambda t: t["Component"][0].update(Directory_=BIN), "no freefall.cmd"),
-        (lambda t: t["Shortcut"][0].update(Target="[INSTALLFOLDER]freefall-brain.cmd"), "no Start menu entry"),
+        (lambda t: t["File"].pop(0), "no DriVon.exe"),
+        (lambda t: t["File"].pop(2), "brain\\python\\python.exe"),
+        (lambda t: t["Component"][0].update(Directory_=PY), "no DriVon.exe"),
+        (lambda t: t["Shortcut"][0].update(Target="[INSTALLFOLDER]other.exe"), "no Start menu entry"),
         (lambda t: t["Shortcut"][0].update(Directory_="DesktopFolder"), "no Start menu entry"),
-        (lambda t: t["Environment"][0].update(Value="[INSTALLFOLDER]"), "PATH"),
         (lambda t: t["InstallUISequence"].pop(), "ExitDialog"),
         (lambda t: t["CustomAction"].clear(), "WIXUI_EXITDIALOGOPTIONALTEXT"),
         (lambda t: t["Property"][0].update(Value="{00000000-0000-0000-0000-000000000000}"), "UpgradeCode"),
@@ -133,7 +102,7 @@ def test_each_missing_piece_fails(change, needle):
 
 def test_a_shortcut_to_the_file_key_and_a_dot_folder_pass():
     t = good()
-    t["Shortcut"][0]["Target"] = "[#fLaunch]"
+    t["Shortcut"][0]["Target"] = "[#fExe]"
     # "." adds no folder; "target:source" keeps the target.
     t["Directory"].append({"Directory": "dSame", "Directory_Parent": "INSTALLFOLDER", "DefaultDir": ".:src"})
     t["Component"][0]["Directory_"] = "dSame"
@@ -183,7 +152,7 @@ def test_the_client_must_not_need_the_visual_cpp_runtime():
 
 
 def test_the_command_line_exits_1_and_names_the_dll(tmp_path):
-    exe = tmp_path / "freefall-windows.exe"
+    exe = tmp_path / "DriVon.exe"
     exe.write_bytes(pe(["kernel32.dll", "VCRUNTIME140.dll"]))
     done = subprocess.run(
         [sys.executable, "-I", str(ROOT / "scripts/ci/check_msi.py"), "imports", str(exe)],
@@ -312,7 +281,7 @@ def test_the_build_links_the_c_runtime_in_and_checks_the_client():
     script = (ROOT / "clients/windows/packaging/build-msi.ps1").read_text(encoding="utf-8")
     flags = re.search(r'\$env:RUSTFLAGS = "([^"]*)"', script).group(1)
     assert "-C target-feature=+crt-static" in flags
-    copied = script.index('-Destination (Join-Path $Stage "bin")')
-    check = script.index('check_msi.py") imports (Join-Path $Stage "bin\\freefall-windows.exe")')
+    copied = script.index("-Destination $Stage")
+    check = script.index('check_msi.py") imports (Join-Path $Stage "DriVon.exe")')
     assert copied < check < script.index("4/4 MSI")
-    assert 'throw "the client needs a Visual C++ runtime DLL' in script[check:]
+    assert 'throw "the app needs a Visual C++ runtime DLL' in script[check:]

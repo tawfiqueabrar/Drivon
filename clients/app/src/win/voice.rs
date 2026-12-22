@@ -44,6 +44,9 @@ const DENIED: &str = "The microphone could not be opened. Check that it is plugg
 
 pub fn mic(wanted: &str, mut to: Box<dyn FnMut(MicChunk) + Send>) -> Result<Box<dyn Any + Send>, String> {
     let stop = Arc::new(AtomicBool::new(false));
+    if let Some(path) = std::env::var_os("DRIVON_MIC_FILE") {
+        return recording(&path, stop, to);
+    }
     let (ready, opened) = channel::<Result<(), String>>();
     let wanted = wanted.to_string();
     let end = stop.clone();
@@ -93,6 +96,34 @@ pub fn mic(wanted: &str, mut to: Box<dyn FnMut(MicChunk) + Send>) -> Result<Box<
     opened
         .recv_timeout(Duration::from_secs(5))
         .unwrap_or_else(|_| Err(DENIED.into()))?;
+    Ok(Box::new(Open(stop)))
+}
+
+/// For tests on a PC with no microphone: a file of 16-bit mono samples at
+/// `RATE`, at the speed of speech, over and over.
+fn recording(
+    path: &std::ffi::OsStr,
+    stop: Arc<AtomicBool>,
+    mut to: Box<dyn FnMut(MicChunk) + Send>,
+) -> Result<Box<dyn Any + Send>, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("Cannot read DRIVON_MIC_FILE: {e}"))?;
+    let samples: Vec<f32> = bytes
+        .chunks_exact(2)
+        .map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0)
+        .collect();
+    let end = stop.clone();
+    std::thread::spawn(move || {
+        let mut feed = Feed::new(RATE, 1);
+        for part in samples.chunks(RATE as usize / 25).cycle() {
+            if end.load(Ordering::SeqCst) {
+                return;
+            }
+            for c in feed.push(part) {
+                to(Ok(c));
+            }
+            std::thread::sleep(Duration::from_millis(40));
+        }
+    });
     Ok(Box::new(Open(stop)))
 }
 

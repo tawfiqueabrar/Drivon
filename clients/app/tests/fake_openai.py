@@ -4,6 +4,7 @@ with lines from a script, and the realtime WebSocket calls tools while the
 
 Usage: fake_openai.py SCRIPT.json
 {"say": {"<words in the task>": ["first turn", "second turn"]},
+ "heard": "<what push to talk makes of any recording>",
  "live": [{"after_chunks": 5, "lines": ["click @\\"Save\\""]}]}
 """
 
@@ -80,17 +81,24 @@ async def http(reader, writer, ws_port):
         await asyncio.gather(pump(reader, up_writer), pump(up_reader, writer))
         return
     size = next(int(h.split(b":")[1]) for h in head.split(b"\r\n") if h.lower().startswith(b"content-length:"))
-    body = json.loads(await reader.readexactly(size))
-    text = reply(body)
-    log(asked=str(body.get("model")), said=text)
-    out = b""
-    for event in (
-        {"type": "response.output_text.delta", "delta": text},
-        {"type": "response.completed", "response": {"usage": {"input_tokens": 1, "output_tokens": 1}}},
-    ):
-        out += b"data: " + json.dumps(event).encode() + b"\n\n"
+    sent = await reader.readexactly(size)
+    if b"/audio/transcriptions" in head.split(b"\r\n")[0]:
+        out = json.dumps({"text": SCRIPT.get("heard", "")}).encode()
+        kind = b"application/json"
+    else:
+        body = json.loads(sent)
+        text = reply(body)
+        log(asked=str(body.get("model")), said=text)
+        kind = b"text/event-stream"
+        out = b"".join(
+            b"data: " + json.dumps(event).encode() + b"\n\n"
+            for event in (
+                {"type": "response.output_text.delta", "delta": text},
+                {"type": "response.completed", "response": {"usage": {"input_tokens": 1, "output_tokens": 1}}},
+            )
+        )
     writer.write(
-        b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\ncontent-length: "
+        b"HTTP/1.1 200 OK\r\ncontent-type: " + kind + b"\r\nconnection: close\r\ncontent-length: "
         + str(len(out)).encode() + b"\r\n\r\n" + out
     )  # fmt: skip
     await writer.drain()

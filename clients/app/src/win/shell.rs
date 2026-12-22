@@ -123,7 +123,9 @@ fn installed() -> Vec<(String, String)> {
     }
 }
 
-static APPS: Mutex<Option<(Instant, Vec<(String, String)>)>> = Mutex::new(None);
+type Apps = Vec<(String, String)>;
+
+static APPS: Mutex<Option<(Instant, Apps)>> = Mutex::new(None);
 
 /// The installed app that fits `asked` best: its name and launch id.
 pub fn find_installed(asked: &str) -> Option<(String, String)> {

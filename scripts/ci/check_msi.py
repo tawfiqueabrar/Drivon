@@ -1,26 +1,19 @@
-"""Check the built Windows MSI and its client before anyone installs them. Stdlib only.
+"""Check the built Windows MSI and its app before anyone installs them. Stdlib only.
 
-    python3 scripts/ci/check_msi.py tables <Freefall-x.y.z-x64.msi>
-    python3 scripts/ci/check_msi.py imports <freefall-windows.exe>
-
-The v0.2.0 MSI installed no launcher (no freefall.cmd, no bin\\freefall-brain.cmd),
-no Start menu entry, and showed no setup pages: a progress bar that closed
-with no last page, so to a new user the install looked like it had stopped
-(public #1440, #1462). Its client also needed the Visual C++ runtime, which a
-clean Windows does not have.
+    python3 scripts/ci/check_msi.py tables <DriVon-x.y.z-x64.msi>
+    python3 scripts/ci/check_msi.py imports <DriVon.exe>
 
 `tables` reads the MSI's own database, so it sees what the package ships, not
 what the sources say. It fails unless the package has:
-  - the launchers, the client, the brain's python.exe and LICENSE.txt, at
-    their paths under the install folder;
-  - the Start menu entry "Freefall" running freefall.cmd;
-  - bin\\ added to PATH;
+  - DriVon.exe, the brain's python.exe and LICENSE.txt, at their paths under
+    the install folder;
+  - the Start menu entry "DriVon" running DriVon.exe;
   - the setup pages (license, progress, a last page naming the folder);
-  - the upgrade code of every earlier release, so it upgrades in place.
+  - the upgrade code of every release, so it upgrades in place.
 On Windows it reads the MSI through msi.dll; elsewhere through msiinfo
 (msitools).
 
-`imports` reads the client's PE import tables and fails when it needs a
+`imports` reads the app's PE import tables and fails when it needs a
 Visual C++ runtime DLL (vcruntime, msvcp, ...), which only ships with
 Windows as a separately installed redistributable.
 """
@@ -34,13 +27,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-UPGRADE_CODE = "{8CE23E8A-4ACA-422D-93C7-FC73103F1D20}"
+UPGRADE_CODE = "{B7A1F1D2-6C0E-4E0B-9B53-2F5C7D0A9E41}"
 # Paths under the install folder, compared without case.
 REQUIRED_FILES = (
-    "freefall.cmd",
-    "freefall-brain.cmd",
-    "bin\\freefall-brain.cmd",
-    "bin\\freefall-windows.exe",
+    "DriVon.exe",
     "brain\\python\\python.exe",
     "LICENSE.txt",
 )
@@ -53,7 +43,6 @@ TABLES = (
     "Component",
     "File",
     "Shortcut",
-    "Environment",
     "Dialog",
     "InstallUISequence",
     "CustomAction",
@@ -200,23 +189,17 @@ def problems(tables: dict[str, Table]) -> list[str]:
     if "Shortcut" not in tables:
         out.append("no Shortcut table: no Start menu entry")
     else:
-        launcher = shipped.get("freefall.cmd")
-        targets = {"[installfolder]freefall.cmd"} | ({f"[#{launcher}]".lower()} if launcher else set())
+        launcher = shipped.get("drivon.exe")
+        targets = {"[installfolder]drivon.exe"} | ({f"[#{launcher}]".lower()} if launcher else set())
         entry = [
             s
             for s in tables["Shortcut"]
             if s.get("Directory_") == "ProgramMenuFolder"
-            and _long(s.get("Name", "")) == "Freefall"
+            and _long(s.get("Name", "")) == "DriVon"
             and s.get("Target", "").lower() in targets
         ]
         if not entry:
-            out.append("Shortcut table: no Start menu entry Freefall running freefall.cmd")
-
-    if not any(
-        re.fullmatch(r"[=+!*-]*PATH", e.get("Name", ""), re.IGNORECASE) and "[INSTALLFOLDER]bin" in e.get("Value", "")
-        for e in tables.get("Environment", [])
-    ):
-        out.append("Environment table: bin\\ is not added to PATH")
+            out.append("Shortcut table: no Start menu entry DriVon running DriVon.exe")
 
     dialogs = {d["Dialog"] for d in tables.get("Dialog", [])}
     shown = {a["Action"] for a in tables.get("InstallUISequence", [])}
@@ -229,11 +212,11 @@ def problems(tables: dict[str, Table]) -> list[str]:
         c.get("Source") == "WIXUI_EXITDIALOGOPTIONALTEXT" and "[INSTALLFOLDER]" in c.get("Target", "")
         for c in tables.get("CustomAction", [])
     ):
-        out.append("the last page does not say where Freefall went (WIXUI_EXITDIALOGOPTIONALTEXT)")
+        out.append("the last page does not say where DriVon went (WIXUI_EXITDIALOGOPTIONALTEXT)")
 
     props = {p["Property"]: p["Value"] for p in tables.get("Property", [])}
     if props.get("UpgradeCode", "").upper() != UPGRADE_CODE:
-        out.append(f"UpgradeCode is {props.get('UpgradeCode')!r}, expected {UPGRADE_CODE}: it would not upgrade 0.2.0")
+        out.append(f"UpgradeCode is {props.get('UpgradeCode')!r}, expected {UPGRADE_CODE}: it would not upgrade in place")
     return out
 
 
@@ -297,7 +280,7 @@ def main(argv: list[str]) -> int:
         what = f"{target.name}: the package"
     else:
         found = [f"needs {n}, which a clean Windows does not have" for n in runtime_imports(target.read_bytes())]
-        what = f"{target.name}: the client"
+        what = f"{target.name}: the app"
     for p in found:
         print(f"{what}: {p}", file=sys.stderr)
     if not found:

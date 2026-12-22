@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use freefall_app::brainproc::{Brain, Launch};
@@ -25,6 +25,9 @@ impl Drop for Model {
     }
 }
 
+/// Brains on one PC act one at a time, so these tests do too.
+static TURN: Mutex<()> = Mutex::new(());
+
 struct Bench {
     pc: Fake,
     session: Session,
@@ -34,6 +37,8 @@ struct Bench {
     overlay: Overlay,
     _brain: Brain,
     dir: PathBuf,
+    /// Last, so it ends after the brain has.
+    _turn: MutexGuard<'static, ()>,
 }
 
 impl Drop for Bench {
@@ -70,6 +75,7 @@ fn bench(name: &str, port: u16, script: serde_json::Value, mode: Mode) -> Option
         eprintln!("skipped: set DRIVON_TEST_PYTHON to run the engine against the brain");
         return None;
     };
+    let turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
     let dir = std::env::temp_dir().join(format!("drivon-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("script.json"), script.to_string()).unwrap();
@@ -124,6 +130,7 @@ fn bench(name: &str, port: u16, script: serde_json::Value, mode: Mode) -> Option
         overlay,
         _brain: brain,
         dir,
+        _turn: turn,
     };
     b.until("connected", |b| b.log.iter().any(|l| l.starts_with("Connected")));
     Some(b)

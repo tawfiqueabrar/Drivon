@@ -73,7 +73,7 @@ kbd {
 
 /* One of a few. */
 .seg { display: flex; padding: 3px; border-radius: 10px; background: var(--sunken); border: 1px solid var(--line); }
-.seg button { flex: 1; padding: 6px 8px; border-radius: 7px; font-weight: 550; color: var(--ink2); }
+.seg button { flex: 1; padding: 6px 8px; border-radius: 7px; font-weight: 550; color: var(--ink2); white-space: nowrap; }
 .seg button[aria-checked=true] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .16); }
 
 .card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
@@ -87,9 +87,9 @@ kbd {
 .popover { padding: 14px 16px 16px; display: grid; gap: 12px; border: 1px solid var(--strong); }
 .popover .logo { width: 26px; height: 26px; }
 .popover .name { font-weight: 700; font-size: 16px; }
-.ask { display: flex; align-items: center; border: 1px solid var(--strong); border-radius: 12px; padding: 4px 4px 4px 12px; background: var(--surface); }
-.ask:focus-within { border-color: var(--canopy); }
-.ask input { border: 0; padding: 7px 0; background: none; outline: none !important; }
+.askbar { display: flex; align-items: center; border: 1px solid var(--strong); border-radius: 12px; padding: 4px 4px 4px 12px; background: var(--surface); }
+.askbar:focus-within { border-color: var(--canopy); }
+.askbar input { border: 0; padding: 7px 0; background: none; outline: none !important; }
 .mic { width: 36px; height: 36px; border-radius: 50%; background: #e34a1c; color: #fff; display: grid; place-items: center; flex: none; }
 .mic:hover { background: #cf4116; }
 .mic.on { background: #cf2a4d; }
@@ -120,7 +120,7 @@ nav button[aria-current=true] { background: var(--surface); color: var(--ink); b
 .pane h2 { margin-bottom: 10px; }
 .item { display: flex; align-items: center; gap: 20px; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .item > div:first-child { flex: 1; min-width: 0; }
-.item > .side { width: 230px; flex: none; }
+.item > .side { width: 250px; flex: none; }
 .item b { font-weight: 600; }
 .pane .item:last-child { border-bottom: 0; }
 .keyrow { padding: 13px 0; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
