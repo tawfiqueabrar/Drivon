@@ -1,0 +1,108 @@
+"""A stand-in for OpenAI's API on loopback, for tests: POST /responses answers
+with lines from a script, and the realtime WebSocket calls tools while the
+"user" is still talking. Prints its port, then one JSON line per event.
+
+Usage: fake_openai.py SCRIPT.json
+{"say": {"<words in the task>": ["first turn", "second turn"]},
+ "live": [{"after_chunks": 5, "lines": ["click @\\"Save\\""]}]}
+"""
+
+import asyncio
+import json
+import sys
+
+from websockets.asyncio.server import serve
+
+SCRIPT = json.loads(open(sys.argv[1], encoding="utf-8").read())
+turns: dict[str, int] = {}
+
+
+def log(**event):
+    print(json.dumps(event), flush=True)
+
+
+def reply(body: dict) -> str:
+    text = json.dumps(body.get("input"))
+    for words, answers in SCRIPT.get("say", {}).items():
+        if words in text:
+            n = turns.get(words, 0)
+            turns[words] = n + 1
+            return answers[min(n, len(answers) - 1)]
+    return SCRIPT.get("else", "")
+
+
+async def live(ws):
+    chunks, calls = 0, 0
+    waiting = list(SCRIPT.get("live", []))
+    async for raw in ws:
+        event = json.loads(raw)
+        kind = event["type"]
+        if kind == "session.update":
+            log(live="open", tools=[t["name"] for t in event["session"]["tools"]])
+        elif kind == "input_audio_buffer.append":
+            chunks += 1
+            if chunks == 1:
+                await ws.send(json.dumps({"type": "input_audio_buffer.speech_started"}))
+            if waiting and chunks >= waiting[0]["after_chunks"]:
+                step = waiting.pop(0)
+                calls += 1
+                item = {
+                    "type": "function_call",
+                    "status": "completed",
+                    "call_id": f"call_{calls}",
+                    "name": step.get("tool", "act"),
+                    "arguments": json.dumps(step.get("args") or {"lines": step["lines"]}),
+                }
+                log(live="call", chunks=chunks)
+                await ws.send(json.dumps({"type": "response.output_item.done", "item": item}))
+        elif kind == "conversation.item.create":
+            item = event["item"]
+            if item["type"] == "function_call_output":
+                log(live="result", chunks=chunks, output=item["output"])
+                await ws.send(json.dumps({"type": "response.done", "response": {"status": "completed"}}))
+
+
+async def http(reader, writer, ws_port):
+    head = await reader.readuntil(b"\r\n\r\n")
+    if b"upgrade: websocket" in head.lower():
+        up_reader, up_writer = await asyncio.open_connection("127.0.0.1", ws_port)
+        up_writer.write(head)
+
+        async def pump(a, b):
+            try:
+                while data := await a.read(65536):
+                    b.write(data)
+                    await b.drain()
+            except OSError:
+                pass
+            b.close()
+
+        await asyncio.gather(pump(reader, up_writer), pump(up_reader, writer))
+        return
+    size = next(int(h.split(b":")[1]) for h in head.split(b"\r\n") if h.lower().startswith(b"content-length:"))
+    body = json.loads(await reader.readexactly(size))
+    text = reply(body)
+    log(asked=str(body.get("model")), said=text)
+    out = b""
+    for event in (
+        {"type": "response.output_text.delta", "delta": text},
+        {"type": "response.completed", "response": {"usage": {"input_tokens": 1, "output_tokens": 1}}},
+    ):
+        out += b"data: " + json.dumps(event).encode() + b"\n\n"
+    writer.write(
+        b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\ncontent-length: "
+        + str(len(out)).encode() + b"\r\n\r\n" + out
+    )  # fmt: skip
+    await writer.drain()
+    writer.close()
+
+
+async def main():
+    async with serve(live, "127.0.0.1", 0, max_size=16 << 20) as ws:
+        port = ws.sockets[0].getsockname()[1]
+        server = await asyncio.start_server(lambda r, w: http(r, w, port), "127.0.0.1", 0)
+        print(server.sockets[0].getsockname()[1], flush=True)
+        await server.serve_forever()
+
+
+asyncio.run(main())

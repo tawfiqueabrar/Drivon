@@ -130,6 +130,9 @@ SYSTEM_PROMPT = _platform_prompt()
 _MAC_SPOTLIGHT_LINE = """- Prefer keyboard shortcuts: cmd+space opens Spotlight, cmd+l focuses a browser address bar, cmd+t opens a new tab, cmd+tab switches apps."""
 _MAC_OPEN_LINES = """- To open an app or a folder, or to switch to an app, write open "Name" (open "Safari", open "TextEdit", open "Downloads"). Never use Spotlight (cmd+space) or cmd+tab for that: system-wide shortcuts do not reach the app you are working in.
 - Prefer keyboard shortcuts inside an app: cmd+l focuses a browser address bar, cmd+t opens a new tab, cmd+n a new window or document."""
+_WINDOWS_START_LINE = """- Press win to open Start, ctrl+l for the browser address bar, ctrl+t for a new tab and alt+tab to switch apps."""
+_WINDOWS_OPEN_LINES = """- To open an app or a folder, or to switch to an app, write open "Name" (open "Chrome", open "Notepad", open "Downloads"). Never use the Start menu, win or alt+tab for that.
+- Prefer keyboard shortcuts inside an app: ctrl+l focuses a browser address bar, ctrl+t opens a new tab, ctrl+n a new window or document."""
 OPEN_COMMAND_LINE = (
     'open "https://example.com" or open "mailto:user@example.com" (draft only, never sends; encode spaces as %20)\n'
     'open "Name"               (open an app or folder, or switch to an app: open "Safari")\n'
@@ -144,6 +147,16 @@ BACKGROUND_HINT = (
     'Mission Control) do nothing: open an app with open "Name", and click inside a window before typing or '
     "pressing keys there. An app you open stays behind the window in front in this mode (it never comes to "
     "the front), and keys go to it all the same: never open it again to bring it forward."
+)
+
+# Windows gives an app behind others no modifier keys, so the Windows client
+# refuses ctrl and alt shortcuts in background mode.
+WINDOWS_BACKGROUND_HINT = (
+    "Mode: background. You act inside app windows while the user keeps their own pointer and keyboard focus. "
+    'Open or switch to an app with open "Name", then click inside its window before typing or pressing keys there. '
+    "Shortcuts with ctrl, alt or win are refused in this mode: click the button, field or menu item instead, or put "
+    'the address in open "https://...". Plain keys (enter, tab, escape, arrows, page down) work. An app you open '
+    "stays behind the window in front: never open it again to bring it forward."
 )
 
 GRID_NOTE = "coordinates are on a 0-1000 grid over the attached screenshot: 0 0 is top-left, 1000 1000 bottom-right"
@@ -265,7 +278,8 @@ def system_prompt(
     """The planner prompt in the coordinate space the model writes.
 
     app_client: the Freefall app executes the lines (it has `open "Name"`):
-    on macOS the prompt lists it and stops suggesting Spotlight.
+    on macOS and Windows the prompt lists it and stops suggesting
+    Spotlight or Start.
 
     pointer: add the `point "..."` line. Its instruction carries no
     coordinates, so it reads the same in every space.
@@ -286,6 +300,9 @@ def system_prompt(
         prompt = prompt.replace(_MAC_SPOTLIGHT_LINE, _MAC_OPEN_LINES).replace(
             "wait MS ", OPEN_COMMAND_LINE + "wait MS ", 1
         )
+    elif app_client and not guide and platform == "windows":
+        lines = OPEN_COMMAND_LINE.replace('open "Safari"', 'open "Chrome"').replace("cmd+v", "ctrl+v")
+        prompt = prompt.replace(_WINDOWS_START_LINE, _WINDOWS_OPEN_LINES).replace("wait MS ", lines + "wait MS ", 1)
     if not draw:
         prompt = prompt.replace(DRAW_SECTION, "")
     if space == "norm1000":

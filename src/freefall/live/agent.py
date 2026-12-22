@@ -43,6 +43,8 @@ Tools:
     type "text"        press enter         press {"ctrl" if sys.platform == "win32" else "cmd"}+a       wait 300
   @"target" is a short description of a visible element ("search field", "Search button", "second result"); Freefall locates it. A ref from find (@t1) also works. Never write pixel coordinates.
   To fill a field: click @"the field", then type "text", then press enter if it should submit.
+  To open or switch to an app, a folder or a website: open "Chrome", open "Downloads", open "https://example.com". Never use the Start menu, Spotlight or the app switcher for that.
+  If a shortcut with ctrl, alt or cmd is refused, click the button or menu item instead.
 - find(target): check whether an element exists and where; returns a ref like t1.
 - check(question): yes/no question about the current screen, answered by a fast verifier. Use it to confirm an outcome instead of guessing.
 - say(text): show a short message on screen (for things the user must read).

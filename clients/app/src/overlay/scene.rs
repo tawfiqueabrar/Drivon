@@ -47,6 +47,8 @@ pub struct Scene {
     pub pointer: Pt,
     pub fonts: Fonts,
     pub copied: Option<(u64, f64)>,
+    /// The model sees the drawings in its screenshots.
+    pub share_ink: bool,
     ink_seen: Option<(u64, usize)>,
     ink_rect: Rect,
     cards_seen: std::collections::HashMap<u64, (Rect, bool, Vec<(Rect, Hit)>)>,
@@ -64,6 +66,7 @@ impl Default for Scene {
             pointer: Pt::default(),
             fonts: Fonts::default(),
             copied: None,
+            share_ink: true,
             ink_seen: None,
             ink_rect: Rect::default(),
             cards_seen: Default::default(),

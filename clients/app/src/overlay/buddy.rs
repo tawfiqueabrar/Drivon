@@ -117,6 +117,8 @@ pub struct Buddy {
     pub bubble: Option<Bubble>,
     pub confirm: Option<Confirm>,
     pub visible: bool,
+    /// It rests next to the pointer; else it stays where it last was.
+    pub follow: bool,
     /// 0 to 1, how loud the microphone is.
     pub level: f64,
     flight: Option<Flight>,
@@ -144,6 +146,7 @@ impl Default for Buddy {
             bubble: None,
             confirm: None,
             visible: true,
+            follow: true,
             level: 0.0,
             flight: None,
             velocity: Pt::default(),
@@ -276,7 +279,7 @@ impl Buddy {
                 self.velocity = Pt::default();
                 self.ripple = Some((self.tip, now));
             }
-        } else if now >= self.park {
+        } else if self.follow && now >= self.park {
             // A damped spring towards the resting place.
             let goal = pt(pointer.x + REST.0 * scale, pointer.y + REST.1 * scale);
             let (k, zeta) = (120.0_f64, 0.72);

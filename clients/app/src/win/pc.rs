@@ -1,0 +1,301 @@
+//! The computer the session acts on.
+
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use freefall_client_core::backend::{Accessibility, Capture, Input};
+use freefall_client_core::privacy::TargetBinding;
+use freefall_windows::win::{ax::WinAx, capture::WinCapture, input::WinInput, probe};
+use freefall_windows::winlist;
+use windows::Win32::Foundation::POINT;
+use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
+use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+use windows::Win32::UI::WindowsAndMessaging::{
+    BringWindowToTop, GA_ROOT, GetAncestor, GetCursorPos, GetForegroundWindow, GetWindowThreadProcessId, IsIconic,
+    SW_RESTORE, SW_SHOWNOACTIVATE, SetForegroundWindow, ShowWindow, WindowFromPoint,
+};
+use windows::core::PCWSTR;
+
+use super::points::WinPoints;
+use super::{shell, wide};
+use crate::platform::{App, Opened, Platform, Points, Target, app_score};
+
+/// The picture sent to the model: enough to read, small enough to be quick.
+const MAX_EDGE: u32 = 1440;
+
+pub struct Pc;
+
+/// A program's own name for itself ("Google Chrome"), else its file name.
+fn name_of(path: &str) -> String {
+    static NAMES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+    let mut names = NAMES.lock().unwrap_or_else(|e| e.into_inner());
+    let names = names.get_or_insert_default();
+    if let Some(n) = names.get(path) {
+        return n.clone();
+    }
+    let stem = path.rsplit('\\').next().unwrap_or(path);
+    let stem = stem.strip_suffix(".exe").or(stem.strip_suffix(".EXE")).unwrap_or(stem);
+    let name = description(path)
+        .filter(|d| !d.trim().is_empty() && d.chars().count() <= 60)
+        .unwrap_or_else(|| stem.to_string());
+    names.insert(path.into(), name.clone());
+    name
+}
+
+fn description(path: &str) -> Option<String> {
+    let file = wide(path);
+    // SAFETY: the version block outlives every pointer read from it.
+    unsafe {
+        let size = GetFileVersionInfoSizeW(PCWSTR(file.as_ptr()), None);
+        if size == 0 {
+            return None;
+        }
+        let mut block = vec![0u8; size as usize];
+        GetFileVersionInfoW(PCWSTR(file.as_ptr()), None, size, block.as_mut_ptr().cast()).ok()?;
+        let query = |q: &str| {
+            let q = wide(q);
+            let (mut p, mut n) = (std::ptr::null_mut(), 0u32);
+            VerQueryValueW(block.as_ptr().cast(), PCWSTR(q.as_ptr()), &mut p, &mut n)
+                .as_bool()
+                .then_some((p, n as usize))
+                .filter(|(p, n)| !p.is_null() && *n > 0)
+        };
+        let (p, n) = query("\\VarFileInfo\\Translation")?;
+        if n < 4 {
+            return None;
+        }
+        let lang = std::slice::from_raw_parts(p.cast::<u16>(), 2);
+        let (p, n) = query(&format!("\\StringFileInfo\\{:04x}{:04x}\\FileDescription", lang[0], lang[1]))?;
+        let s = std::slice::from_raw_parts(p.cast::<u16>(), n);
+        Some(String::from_utf16_lossy(s).trim_end_matches('\0').trim().to_string())
+    }
+}
+
+fn app_of(pid: u32) -> Option<App> {
+    Some(App {
+        binding: TargetBinding {
+            pid,
+            start_time: probe::start_time(pid)?,
+        },
+        name: probe::image_path(pid).map(|p| name_of(&p)).unwrap_or_else(|| "this app".into()),
+    })
+}
+
+/// The app's windows on the screen, topmost first.
+fn windows_of(app: TargetBinding) -> Vec<(isize, [f64; 4])> {
+    probe::windows()
+        .into_iter()
+        .filter(|(_, w)| w.owner == app)
+        .map(|(h, w)| (h, w.rect))
+        .collect()
+}
+
+fn bring_forward(raw: isize) -> bool {
+    let h = probe::hwnd(raw);
+    // SAFETY: window calls on a live handle; a stale one fails harmlessly.
+    unsafe {
+        if IsIconic(h).as_bool() {
+            let _ = ShowWindow(h, SW_RESTORE);
+        }
+        // Windows lets the thread that has the foreground hand it over.
+        let front = GetWindowThreadProcessId(GetForegroundWindow(), None);
+        let me = GetCurrentThreadId();
+        let joined = front != 0 && front != me && AttachThreadInput(me, front, true).as_bool();
+        let _ = BringWindowToTop(h);
+        let _ = SetForegroundWindow(h);
+        if joined {
+            let _ = AttachThreadInput(me, front, false);
+        }
+        for _ in 0..25 {
+            if GetForegroundWindow() == h {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        false
+    }
+}
+
+/// A running app that `asked` names, also when it is minimized.
+fn running(asked: &str) -> Option<(App, isize)> {
+    let mut best: Option<(u32, App, isize)> = None;
+    for w in probe::raw_windows() {
+        if !w.visible || w.cloaked || w.tool || winlist::is_shell_window(&w.class) {
+            continue;
+        }
+        let (pid, _) = winlist::owner(&w);
+        if pid == std::process::id() {
+            continue;
+        }
+        let Some(app) = app_of(pid) else { continue };
+        // The program's file name too: people say "chrome" and "excel".
+        let stem = probe::image_path(pid).unwrap_or_default();
+        let stem = stem.rsplit('\\').next().unwrap_or_default();
+        let score = app_score(&app.name, asked).max(app_score(stem, asked));
+        if score > best.as_ref().map_or(0, |b| b.0) {
+            best = Some((score, app, w.hwnd));
+        }
+    }
+    best.map(|(_, a, h)| (a, h))
+}
+
+/// Wait for the window something just opened, and say whose it is.
+fn opened_window(before: &[isize], fits: &dyn Fn(u32) -> bool) -> Option<App> {
+    let start = Instant::now();
+    let mut any = None;
+    while start.elapsed() < Duration::from_secs(5) {
+        for (h, w) in probe::windows() {
+            if w.owner.pid == std::process::id() {
+                continue;
+            }
+            let new = !before.contains(&h);
+            if fits(w.owner.pid) {
+                return app_of(w.owner.pid);
+            }
+            if new && any.is_none() && !winlist::is_shell_window(&probe::class_name(probe::hwnd(h))) {
+                any = Some(w.owner.pid);
+            }
+        }
+        // A new window of some other name: a launcher, or a localized app.
+        if let Some(pid) = any
+            && start.elapsed() > Duration::from_millis(2500)
+        {
+            return app_of(pid);
+        }
+        std::thread::sleep(Duration::from_millis(80));
+    }
+    any.and_then(app_of)
+}
+
+impl Platform for Pc {
+    fn thread(&self) {
+        // SAFETY: once per thread, before any COM object on it.
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    }
+
+    fn capture(&self, target: Option<TargetBinding>) -> Result<Box<dyn Capture>, String> {
+        Ok(Box::new(WinCapture::new(target)?.with_max_edge(MAX_EDGE)))
+    }
+
+    fn accessibility(&self, background: bool) -> Result<Box<dyn Accessibility>, String> {
+        Ok(Box::new(WinAx::new(background)?))
+    }
+
+    fn input(&self) -> Result<Box<dyn Input>, String> {
+        Ok(Box::new(WinInput::default()))
+    }
+
+    fn points(&self) -> Result<Box<dyn Points>, String> {
+        Ok(Box::new(WinPoints::new()?))
+    }
+
+    fn start_time(&self, pid: u32) -> Option<u64> {
+        probe::start_time(pid)
+    }
+
+    fn frontmost(&self) -> Option<App> {
+        // SAFETY: a plain query.
+        let front = unsafe { GetForegroundWindow() };
+        let me = std::process::id();
+        if !front.0.is_null() {
+            let (pid, _) = probe::owner_of(front);
+            if pid != me && pid != 0 && !winlist::is_shell_window(&probe::class_name(front)) {
+                return app_of(pid);
+            }
+        }
+        // This app or the taskbar is in front: the user means what is under it.
+        probe::windows()
+            .into_iter()
+            .find(|(h, w)| w.owner.pid != me && !winlist::is_shell_window(&probe::class_name(probe::hwnd(*h))))
+            .and_then(|(_, w)| app_of(w.owner.pid))
+    }
+
+    fn owner_at(&self, x: f64, y: f64) -> Option<App> {
+        // SAFETY: plain queries.
+        let root = unsafe {
+            let h = WindowFromPoint(POINT {
+                x: x.floor() as i32,
+                y: y.floor() as i32,
+            });
+            if h.0.is_null() {
+                return None;
+            }
+            GetAncestor(h, GA_ROOT)
+        };
+        app_of(probe::owner_of(root).0)
+    }
+
+    fn find_app(&self, name: &str) -> Option<App> {
+        running(name).map(|(a, _)| a)
+    }
+
+    fn activate(&self, app: TargetBinding) -> bool {
+        windows_of(app).first().is_some_and(|(h, _)| bring_forward(*h))
+    }
+
+    fn pointer(&self) -> (f64, f64) {
+        let mut p = POINT::default();
+        // SAFETY: a valid out pointer.
+        let _ = unsafe { GetCursorPos(&mut p) };
+        (f64::from(p.x), f64::from(p.y))
+    }
+
+    fn open(&self, what: &Target, front: bool) -> Result<Opened, String> {
+        let before: Vec<isize> = probe::windows().iter().map(|w| w.0).collect();
+        let same_file = |path: String| {
+            move |pid: u32| probe::image_path(pid).is_some_and(|p| p.eq_ignore_ascii_case(&path))
+        };
+        let app = match what {
+            Target::Url(u) => {
+                shell::execute(u, front)?;
+                let browser = shell::browser().unwrap_or_default();
+                opened_window(&before, &same_file(browser))
+            }
+            Target::Mail(m) => {
+                shell::execute(m, front)?;
+                opened_window(&before, &|_| false)
+            }
+            Target::Folder(f) => {
+                shell::execute(&shell::folder(f)?, front)?;
+                opened_window(&before, &|_| false).or_else(|| running("File Explorer").map(|(a, _)| a))
+            }
+            Target::App(asked) => {
+                if let Some((app, h)) = running(asked) {
+                    if front {
+                        bring_forward(h);
+                    } else {
+                        // A minimized window has no picture and takes no input.
+                        // SAFETY: window calls on a live handle.
+                        unsafe {
+                            if IsIconic(probe::hwnd(h)).as_bool() {
+                                let _ = ShowWindow(probe::hwnd(h), SW_SHOWNOACTIVATE);
+                            }
+                        }
+                    }
+                    Some(app)
+                } else {
+                    let (name, id) = shell::find_installed(asked).ok_or("open_not_found")?;
+                    shell::launch(&id, front)?;
+                    opened_window(&before, &|pid| app_of(pid).is_some_and(|a| app_score(&a.name, &name) >= 80))
+                }
+            }
+        };
+        if front
+            && let Some(a) = &app
+            && self.frontmost().is_none_or(|f| f.binding != a.binding)
+        {
+            self.activate(a.binding);
+        }
+        Ok(Opened { kind: what.kind(), app })
+    }
+
+    fn copy_png(&self, png: &[u8]) -> Result<(), String> {
+        shell::copy_png(png)
+    }
+
+    fn windows_of(&self, app: TargetBinding) -> Vec<[f64; 4]> {
+        windows_of(app).into_iter().map(|w| w.1).collect()
+    }
+}

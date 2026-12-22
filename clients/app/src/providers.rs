@@ -186,10 +186,10 @@ pub fn disclosure(names: &[String], private_app: Option<&str>, memory: bool) -> 
         None => "your screen".into(),
     };
     let mut s = if names.is_empty() {
-        format!("Freefall reads {what}, your voice and the text of the app you are using on this PC only, while it is running.")
+        format!("DriVon reads {what}, your voice and the text of the app you are using on this PC only, while it is running.")
     } else {
         format!(
-            "Freefall sends {what}, your voice and the text of the app you are using to {}, while it is running.",
+            "DriVon sends {what}, your voice and the text of the app you are using to {}, while it is running.",
             list(names)
         )
     };
