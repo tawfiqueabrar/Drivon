@@ -100,7 +100,10 @@ def notepad() -> str:
 
 def picture(name: str) -> None:
     ImageGrab.grab().save(PICTURES / f"{name}.png")
-    print("picture:", name, flush=True)
+    front = user32.GetForegroundWindow()
+    title = ctypes.create_unicode_buffer(256)
+    user32.GetWindowTextW(front, title, 256)
+    print(f"picture: {name} (in front: {title.value!r}, {class_of(front)})", flush=True)
 
 
 def until(what: str, check, seconds: float = 40) -> float:
@@ -135,8 +138,9 @@ class App:
             print(f"-- {log.name}\n{log.read_text(encoding='utf-8', errors='replace')[-6000:]}", flush=True)
         time.sleep(1)
 
-    def history(self) -> str:
-        return "\n".join(p.read_text(encoding="utf-8") for p in self.home.glob("history*"))
+    def log(self, name: str) -> str:
+        path = self.home / "logs" / name
+        return path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
 
 
 def main() -> None:
@@ -176,7 +180,8 @@ def main() -> None:
     }
     try:
         with App(settings, FREEFALL_OPENAI_BASE_URL=f"http://127.0.0.1:{port}/v1", DRIVON_MIC_FILE=str(talk)) as app:
-            time.sleep(12)
+            until("the brain runs", lambda: "listening on" in app.log("brain.log"))
+            time.sleep(3)
             picture("2-window")
             write("write a note")
             time.sleep(0.5)

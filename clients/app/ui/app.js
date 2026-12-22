@@ -405,8 +405,11 @@ document.addEventListener("contextmenu", (e) => { if (e.target.tagName !== "INPU
 
 window.state = (changed) => {
   Object.assign(S, changed);
-  ready = ready || !!S.settings;
+  const first = !ready && !!S.settings;
+  ready = ready || first;
   later();
+  // The window was shown before there was anything to put the cursor in.
+  if (first) requestAnimationFrame(() => window.shown());
 };
 window.shown = () => app.querySelector(".askbar input")?.focus();
 send("ready");

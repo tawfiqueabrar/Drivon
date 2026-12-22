@@ -715,7 +715,9 @@ impl Run {
                 }
             }
             ev::ERROR => {
-                if let Some(e) = data::<ErrorEvent>(env.data) {
+                if let Some(mut e) = data::<ErrorEvent>(env.data) {
+                    // The brain knows itself by its first name.
+                    e.message = e.message.replace("Freefall", "DriVon");
                     self.overlay
                         .with(|s| s.buddy.error(&short_error(&e.code, &e.message), now));
                     self.say(Event::Error(e));

@@ -46,6 +46,14 @@ jobs:
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy --no-self-update
           rustup default "$RUST_TOOLCHAIN"
+      # Kept from the last run, whether it passed or not.
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            clients/target
+          key: rust-${{ hashFiles('clients/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: rust-${{ hashFiles('clients/Cargo.lock') }}-
       - name: Build the installer
         shell: pwsh
         run: clients/windows/packaging/build-msi.ps1
@@ -92,6 +100,14 @@ jobs:
             e2e --exact "$t" --test-threads=1 --nocapture
           done
 
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: |
+            ~/.cargo/registry
+            clients/target
+          key: rust-${{ hashFiles('clients/Cargo.lock') }}-${{ github.run_id }}
+
   brain:
     name: Brain
     runs-on: windows-latest
@@ -106,6 +122,26 @@ jobs:
       - run: |
           python -m pip install --disable-pip-version-check -e ".[dev]"
           python -m pytest -p no:cacheprovider
+
+  # The newest build of main and the pictures of its test, under one name.
+  preview:
+    name: Preview
+    if: always() && github.ref == 'refs/heads/main' && !cancelled()
+    needs: app
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.app.result }}
+        run: |
+          gh release delete preview --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create preview DriVon-*.msi *.png --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "DriVon preview" --notes "The newest build of main ($GITHUB_SHA). Its Windows tests: $RESULT."
 
   # A tag v1.2.3 puts the checked installer on the Releases page.
   release:

@@ -108,8 +108,10 @@ fn recording(
 ) -> Result<Box<dyn Any + Send>, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("Cannot read DRIVON_MIC_FILE: {e}"))?;
     let samples: Vec<f32> = bytes
-        .chunks_exact(2)
-        .map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0)
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| f32::from(i16::from_le_bytes(*b)) / 32768.0)
         .collect();
     let end = stop.clone();
     std::thread::spawn(move || {

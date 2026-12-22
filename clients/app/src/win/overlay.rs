@@ -206,8 +206,8 @@ unsafe fn put(h: HWND, p: &Pixmap, r: Rect) {
             && !bits.is_null()
         {
             let out = std::slice::from_raw_parts_mut(bits.cast::<u8>(), p.data().len());
-            for (o, i) in out.chunks_exact_mut(4).zip(p.data().chunks_exact(4)) {
-                o.copy_from_slice(&[i[2], i[1], i[0], i[3]]);
+            for (o, i) in out.as_chunks_mut::<4>().0.iter_mut().zip(p.data().as_chunks::<4>().0) {
+                *o = [i[2], i[1], i[0], i[3]];
             }
             let old = SelectObject(dc, bmp.into());
             let to = POINT {

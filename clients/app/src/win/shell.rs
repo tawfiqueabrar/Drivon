@@ -161,7 +161,7 @@ pub fn copy_png(png: &[u8]) -> Result<(), String> {
     let mut dib =
         unsafe { std::slice::from_raw_parts((&raw const head).cast::<u8>(), size_of::<BITMAPINFOHEADER>()) }.to_vec();
     for row in map.data().chunks_exact(map.width() as usize * 4).rev() {
-        for p in row.chunks_exact(4) {
+        for p in row.as_chunks::<4>().0 {
             dib.extend_from_slice(&[p[2], p[1], p[0], p[3]]);
         }
     }

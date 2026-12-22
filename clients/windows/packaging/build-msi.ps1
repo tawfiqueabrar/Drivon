@@ -281,8 +281,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $Tools "wix.exe"))) {
   if ($LASTEXITCODE -ne 0) { throw "cannot install WiX $WixVersion" }
 }
 $Wix = Join-Path $Tools "wix.exe"
-$Icon = Join-Path $Root "clients\app\icon.ico"
 $Msi = Join-Path $Out "DriVon-$Version-x64.msi"
+$Icon = Join-Path $Root "clients\app\icon.ico"
 # The UI extension (license, progress and last pages), pinned to the WiX
 # version, in a cache under out\ (wix reads .wix\extensions in the current
 # folder) so no extension from this machine's global cache is used.
