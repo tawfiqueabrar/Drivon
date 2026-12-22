@@ -23,6 +23,8 @@ pub struct World {
     pub errors: Vec<String>,
     /// UI Automation takes clicks at these points.
     pub pressable: Vec<[f64; 4]>,
+    /// What has the keyboard, as UI Automation says.
+    pub focus: Option<Focus>,
     /// The size of the screen that the frame shows.
     pub screen: [f64; 4],
 }
@@ -175,7 +177,7 @@ impl Points for Hands {
         None
     }
     fn focus(&mut self) -> Option<Focus> {
-        None
+        self.0.world().focus.clone()
     }
 }
 

@@ -300,7 +300,6 @@ struct Run {
     focus: Option<Focus>,
     focus_after: Option<String>,
     last_cmd: Option<String>,
-    state_sent: Value,
     state_at: f64,
     capture_error: Option<String>,
     confirm: Option<(String, f64)>,
@@ -376,7 +375,6 @@ impl Run {
             focus: None,
             focus_after: None,
             last_cmd: None,
-            state_sent: Value::Null,
             state_at: 0.0,
             capture_error: None,
             confirm: None,
@@ -968,12 +966,8 @@ impl Run {
                 s["ax_focus"]["after_cmd"] = json!(c);
             }
         }
-        let mut coarse = s.clone();
-        coarse["pointer"] = json!([(x / 50.0).round(), (y / 50.0).round()]);
-        if coarse == self.state_sent {
-            return Ok(());
-        }
-        self.state_sent = coarse;
+        // Every time, changed or not: the brain trusts a focus report only when
+        // it came a while after the last command.
         self.send(ev::CLIENT_STATE, &s)
     }
 

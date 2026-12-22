@@ -1,8 +1,10 @@
 """Per-run bridge from the streaming planner to an acknowledging client."""
 
+import asyncio
 import base64
 import math
 import os
+import time
 import uuid
 from contextlib import suppress
 from io import BytesIO
@@ -17,7 +19,7 @@ from ..commands import COORD_VERBS, ELEMENT_REF_VERBS, GUIDE_VERBS, MUTATING, Co
 from ..elements import _clean_text
 from ..platforms import resolve_platform
 from ..act.keys import normalize_key
-from ..safety.gate import MODIFIER_KEYS, SafetyGate, _unside
+from ..safety.gate import MODIFIER_KEYS, UNKNOWN_FOCUS, SafetyGate, _unside
 from ..tasks.routines import Recording
 
 
@@ -384,6 +386,7 @@ RECOVERY_HINTS = {
     "and ask the user to switch to Drive mode.",
 }
 MAX_RECOVERIES = 2  # refusals in a row before the task stops
+FOCUS_WAIT_S = 2.5  # the longest a line waits for a report after a focus move
 FOCUS_REPORT_LAG_S = 1.2  # a client.state this long after a focus move reflects it
 
 
@@ -500,6 +503,23 @@ class SessionBrain(Brain):
         if context:
             el["dialog"] = context
         return el
+
+    async def _look_again(self, cmd, verdict, frame, plan):
+        """On Windows, a line that would ask only because focus is unknown
+        waits for the client's next report. Focus is unknown for a moment
+        after every line that moves it, so `open "Notepad"` and then `type
+        "two words"` asked each time. The line is assessed again with the
+        reported element named; without a report it asks as before."""
+        asks = self.gate.live and verdict.action == "confirm" and verdict.reason == UNKNOWN_FOCUS
+        if self.executor.s.platform != "windows" or not asks:
+            return verdict
+        until = time.monotonic() + FOCUS_WAIT_S
+        while (focus := self.client_focus()) is None:
+            if self._stopping() or time.monotonic() > until:
+                return verdict
+            await asyncio.sleep(0.05)
+        context = f"Task: {self.task}\nRecent: {'; '.join(self.confirmed[-4:])}"
+        return await self.gate.assess(cmd, frame, context, **{**(plan or {}), "targets": [focus]})
 
     async def _dispatch(self, cmd, timing, frame, assessment=None, plan=None):
         if cmd.verb == "point" or self.refuses(cmd):

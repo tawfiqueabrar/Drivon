@@ -13,7 +13,7 @@ use freefall_app::engine::{Engine, Host, Hot, In, MicChunk, Verdict};
 use freefall_app::fake::{Fake, app, node};
 use freefall_app::hotkey::Hotkey;
 use freefall_app::overlay::scene::Scene;
-use freefall_app::platform::Platform;
+use freefall_app::platform::{Focus, Platform};
 use freefall_app::session::Overlay;
 use freefall_app::store::Store;
 use serde_json::{Value, json};
@@ -176,6 +176,11 @@ fn start(script: &Value) -> Option<App> {
     let pc = Fake::default();
     let notes = app(7001, "Notepad");
     pc.world().nodes = vec![node("button", "Save", &notes, [100, 100, 80, 30])];
+    pc.world().focus = Some(Focus {
+        role: "field".into(),
+        title: "Text editor".into(),
+        context: None,
+    });
     pc.world().pressable.push([100.0, 100.0, 80.0, 30.0]);
     let seen = Arc::new(Mutex::new(Seen::default()));
     let host = TestHost {
@@ -202,7 +207,7 @@ fn start(script: &Value) -> Option<App> {
 fn from_the_first_run_to_a_click_while_talking() {
     let Some(a) = start(&json!({
         "live": [{"after_chunks": 15, "lines": ["click @\"Save\""]}],
-        "say": {"write hello": ["type \"hello\"\ndone \"typed it\"\n"]},
+        "say": {"write hello": ["open \"Notepad\"\ntype \"hello to you\"\ndone \"typed it\"\n"]},
     })) else {
         return;
     };
@@ -231,9 +236,10 @@ fn from_the_first_run_to_a_click_while_talking() {
         s.state["live"] == false && s.state["history"][0]["steps"][0]["ok"] == true
     });
 
-    // A typed task, its answer, and the memory of it.
+    // A typed task in an app it opens itself: it knows which field has the
+    // keyboard there, so it does not ask. Its answer, and the memory of it.
     a.ui(json!({"do": "ask", "text": "write hello"}));
-    a.until("it typed", |_, done| done.iter().any(|d| d.contains("unicode 5 chars")));
+    a.until("it typed", |_, done| done.iter().any(|d| d.contains("unicode 12 chars")));
     a.until("it remembers", |s, _| s.state["memory"]["tasks"][0] == "write hello");
     a.until("the task ended", |s, _| s.state["task"].is_null() && s.state["history"][0]["title"] == "write hello");
 

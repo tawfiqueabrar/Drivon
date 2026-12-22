@@ -876,6 +876,11 @@ class Brain:
         (client.state `ax_focus`), as an element dict; None here."""
         return None
 
+    async def _look_again(self, cmd: Command, verdict: Verdict, frame: Frame, plan: dict | None) -> Verdict:
+        """The verdict once every earlier line has run. A client that reports
+        keyboard focus can name what was unknown when the line was planned."""
+        return verdict
+
     def _note_focus_moved(self) -> None:
         """A line that may have moved keyboard focus just ran: older focus
         reports from the client no longer count."""
@@ -1398,7 +1403,8 @@ class Brain:
                 f"{cmd.as_written} refused: move the pointer to the start point first (move X Y), then hold mouse."
             )
         else:
-            verdict = await self._finalize(cmd, await assessment)
+            verdict = await self._look_again(cmd, await assessment, frame, plan)
+            verdict = await self._finalize(cmd, verdict)
         timing.extra["verdict"] = verdict.action
         if verdict.fast:
             timing.extra["risk_backend"] = verdict.backend
