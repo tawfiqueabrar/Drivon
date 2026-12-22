@@ -21,7 +21,7 @@ pub fn watch() -> Covers {
     let covers = Covers::default();
     let out = covers.clone();
     let looking = std::thread::Builder::new().name("password-fields".into()).spawn(move || {
-        let (uia, secret) = match open() {
+        let (uia, secret) = match super::pc::automation(open) {
             Ok(u) => u,
             Err(e) => return eprintln!("password fields cannot be covered: {e}"),
         };

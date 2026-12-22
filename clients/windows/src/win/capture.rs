@@ -14,7 +14,10 @@ use std::time::{Duration, Instant};
 use freefall_client_core::backend::{Capture, Frame};
 use freefall_client_core::privacy::{CapturePlan, TargetBinding, WindowInfo};
 use freefall_client_core::protocol::DisplayInfo;
-use windows::Graphics::Capture::{Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession};
+use windows::Graphics::Capture::{
+    Direct3D11CaptureFramePool, GraphicsCaptureAccess, GraphicsCaptureAccessKind, GraphicsCaptureItem,
+    GraphicsCaptureSession,
+};
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
 use windows::Graphics::SizeInt32;
@@ -149,7 +152,16 @@ impl Stream {
         let session = pool.CreateCaptureSession(&item).map_err(err("session"))?;
         // No yellow frame around the screen, where Windows lets an app ask
         // (Windows 11); elsewhere it stays.
-        let _ = session.SetIsBorderRequired(false);
+        static ASKED: std::sync::Once = std::sync::Once::new();
+        ASKED.call_once(|| {
+            let answer = GraphicsCaptureAccess::RequestAccessAsync(GraphicsCaptureAccessKind::Borderless);
+            if let Err(e) = answer.and_then(|a| a.join()) {
+                eprintln!("capture: Windows keeps its yellow frame: {e}");
+            }
+        });
+        if let Err(e) = session.SetIsBorderRequired(false) {
+            eprintln!("capture: Windows keeps its yellow frame: {e}");
+        }
         session.StartCapture().map_err(err("start"))?;
         Ok(Stream {
             pool,

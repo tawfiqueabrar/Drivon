@@ -160,3 +160,9 @@ td code { overflow-wrap: anywhere; }
 .radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink3); flex: none; margin-top: 2px; }
 [aria-checked=true] > .radio { border: 6px solid var(--canopy); }
 .try { font-size: 17px; }
+
+/* A small laptop's screen: the picture gives its room to the step. */
+@media (max-height: 600px) {
+  .hero { height: 120px; }
+  .hero img { width: 72px; }
+}

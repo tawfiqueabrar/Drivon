@@ -27,6 +27,25 @@ const MAX_EDGE: u32 = 1440;
 
 pub struct Pc;
 
+/// Open UI Automation. While it starts up in this process it refuses callers
+/// ("unspecified error"), and the session's threads all come at once: so one at
+/// a time, and more than one try.
+pub fn automation<T, E: std::fmt::Display>(open: impl Fn() -> Result<T, E>) -> Result<T, E> {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut tries = 0;
+    loop {
+        match open() {
+            Err(e) if tries < 20 => {
+                eprintln!("UI Automation is not ready: {e}");
+                tries += 1;
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            done => return done,
+        }
+    }
+}
+
 /// A program's own name for itself ("Google Chrome"), else its file name.
 fn name_of(path: &str) -> String {
     static NAMES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
@@ -181,7 +200,7 @@ impl Platform for Pc {
     }
 
     fn accessibility(&self, background: bool) -> Result<Box<dyn Accessibility>, String> {
-        Ok(Box::new(WinAx::new(background)?))
+        Ok(Box::new(automation(|| WinAx::new(background))?))
     }
 
     fn input(&self) -> Result<Box<dyn Input>, String> {
@@ -189,7 +208,7 @@ impl Platform for Pc {
     }
 
     fn points(&self) -> Result<Box<dyn Points>, String> {
-        Ok(Box::new(WinPoints::new()?))
+        Ok(Box::new(automation(WinPoints::new)?))
     }
 
     fn start_time(&self, pid: u32) -> Option<u64> {

@@ -98,8 +98,12 @@ def notepad() -> str:
     return "\n".join(text_of(h) for h in found if class_of(h) in ("Edit", "RichEditD2DPT"))
 
 
+def window(title: str) -> bool:
+    return bool(user32.IsWindowVisible(user32.FindWindowW(None, title)))
+
+
 def picture(name: str) -> None:
-    ImageGrab.grab().save(PICTURES / f"{name}.png")
+    ImageGrab.grab(include_layered_windows=True).save(PICTURES / f"{name}.png")
     front = user32.GetForegroundWindow()
     title = ctypes.create_unicode_buffer(256)
     user32.GetWindowTextW(front, title, 256)
@@ -135,7 +139,12 @@ class App:
         self.child.kill()
         self.child.wait()
         for log in sorted(self.home.glob("logs/*.log")):
+            if log.name.count(".") > 1:
+                continue
             print(f"-- {log.name}\n{log.read_text(encoding='utf-8', errors='replace')[-6000:]}", flush=True)
+        history = self.home / "history.json"
+        if history.exists():
+            print(f"-- history\n{history.read_text(encoding='utf-8')[:6000]}", flush=True)
         time.sleep(1)
 
     def log(self, name: str) -> str:
@@ -147,7 +156,8 @@ def main() -> None:
     PICTURES.mkdir(parents=True, exist_ok=True)
     ctypes.windll.shcore.SetProcessDpiAwareness(2)
     with App({}):
-        time.sleep(8)
+        until("the first run shows", lambda: window("Welcome to DriVon"), 60)
+        time.sleep(3)
         picture("1-first-run")
 
     work = Path(tempfile.mkdtemp(prefix="drivon-model-"))

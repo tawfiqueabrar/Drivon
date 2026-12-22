@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 
 use serde_json::{Value, json};
-use tao::dpi::{LogicalSize, PhysicalPosition};
+use tao::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use tao::event::{Event, StartCause, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoop, EventLoopProxy, EventLoopWindowTarget};
 use tao::platform::windows::{WindowBuilderExtWindows, WindowExtWindows};
@@ -108,7 +108,7 @@ impl Windows {
         let window = WindowBuilder::new()
             .with_title(title)
             .with_inner_size(LogicalSize::new(w, h))
-            .with_min_inner_size(LogicalSize::new(w.min(640.0), if popover { 120.0 } else { 420.0 }))
+            .with_min_inner_size(LogicalSize::new(w.min(640.0), if popover { 120.0 } else { 360.0 }))
             .with_resizable(!popover && page != "onboarding")
             .with_decorations(!popover)
             .with_always_on_top(popover)
@@ -117,6 +117,9 @@ impl Windows {
             .with_skip_taskbar(popover)
             .build(on)
             .map_err(|e| e.to_string())?;
+        if !popover {
+            centre(&window);
+        }
         if !self.visible_in_captures {
             // The model must not read DriVon's own windows as the screen.
             // SAFETY: a live window of this thread.
@@ -182,19 +185,25 @@ impl Windows {
     }
 }
 
-/// Above the clock, inside the part of the screen apps may use.
-fn place(w: &Window) {
+/// The part of the main screen apps may use.
+fn work_area() -> Option<windows::Win32::Foundation::RECT> {
     let mut area = windows::Win32::Foundation::RECT::default();
     // SAFETY: a RECT for the work area of the main screen.
-    let r = unsafe {
+    unsafe {
         SystemParametersInfoW(
             SPI_GETWORKAREA,
             0,
             Some((&raw mut area).cast()),
             SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
         )
-    };
-    if r.is_ok() {
+    }
+    .ok()?;
+    Some(area)
+}
+
+/// Above the clock.
+fn place(w: &Window) {
+    if let Some(area) = work_area() {
         let s = w.outer_size();
         let gap = (12.0 * w.scale_factor()) as i32;
         w.set_outer_position(PhysicalPosition::new(
@@ -202,6 +211,20 @@ fn place(w: &Window) {
             area.bottom - s.height as i32 - gap,
         ));
     }
+}
+
+/// In the middle, and no taller than a small laptop's screen has room for.
+fn centre(w: &Window) {
+    let Some(area) = work_area() else { return };
+    let (outer, inner) = (w.outer_size(), w.inner_size());
+    let room = (area.bottom - area.top).max(0) as u32;
+    let frame = outer.height.saturating_sub(inner.height);
+    let height = inner.height.min(room.saturating_sub(frame));
+    w.set_inner_size(PhysicalSize::new(inner.width, height));
+    w.set_outer_position(PhysicalPosition::new(
+        area.left + (area.right - area.left - outer.width as i32).max(0) / 2,
+        area.top + (room as i32 - (height + frame) as i32).max(0) / 2,
+    ));
 }
 
 /// A plain message box, for when there is no window to say it in.

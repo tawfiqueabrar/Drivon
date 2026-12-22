@@ -30,6 +30,7 @@ features = [
     "Foundation",
     "Graphics",
     "Graphics_Capture",
+    "Security_Authorization_AppCapabilityAccess",
     "Graphics_DirectX",
     "Graphics_DirectX_Direct3D11",
     "Win32_Foundation",
