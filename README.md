@@ -41,7 +41,8 @@ DriVon acts in one of three ways:
   the mouse to take over.
 - **Dry-run** only shows what it would do.
 
-Sending, deleting, paying and signing in ask you first.
+Sending, deleting, paying and signing in ask you first. While DriVon looks at
+the screen, Windows may draw a thin yellow frame around it.
 
 ## Models
 
