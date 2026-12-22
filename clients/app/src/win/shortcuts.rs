@@ -43,7 +43,8 @@ impl Shortcuts {
                     while GetMessageW(&mut m, None, 0, 0).0 > 0 {
                         match m.message {
                             WM_APP => {
-                                let Some((keys, answer)) = change.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+                                let Some((keys, answer)) = change.lock().unwrap_or_else(|e| e.into_inner()).take()
+                                else {
                                     continue;
                                 };
                                 talk = keys[0].as_ref().and_then(Hotkey::vk).unwrap_or(0);
@@ -93,7 +94,12 @@ unsafe fn register(keys: &[Option<Hotkey>; 3]) -> Vec<String> {
         for ((id, _), k) in SLOTS.iter().zip(keys) {
             let Some(k) = k else { continue };
             let mut m: HOT_KEY_MODIFIERS = MOD_NOREPEAT;
-            for (on, flag) in [(k.ctrl, MOD_CONTROL), (k.alt, MOD_ALT), (k.shift, MOD_SHIFT), (k.win, MOD_WIN)] {
+            for (on, flag) in [
+                (k.ctrl, MOD_CONTROL),
+                (k.alt, MOD_ALT),
+                (k.shift, MOD_SHIFT),
+                (k.win, MOD_WIN),
+            ] {
                 if on {
                     m |= flag;
                 }

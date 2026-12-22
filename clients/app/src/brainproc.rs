@@ -138,7 +138,9 @@ impl Brain {
         fs::create_dir_all(&l.data).map_err(|e| format!("Cannot create {}: {e}", l.data.display()))?;
         let token = owner::random_hex()?;
         let (log, out) = open_log(&l.logs)?;
-        let err = out.try_clone().map_err(|e| format!("Cannot write the brain's log: {e}"))?;
+        let err = out
+            .try_clone()
+            .map_err(|e| format!("Cannot write the brain's log: {e}"))?;
         let child = command(l, addr, &token)
             .stdin(Stdio::piped())
             .stdout(out)
@@ -201,7 +203,10 @@ mod tests {
     fn failures_are_explained_in_plain_words() {
         assert!(explain("Traceback\nModuleNotFoundError: No module named 'httpx'\n").contains("Install DriVon again"));
         assert!(explain("OSError: [WinError 10048] Only one usage").contains("port is taken"));
-        assert_eq!(explain("note: x\nerror: bad config\n\n"), "The brain stopped: error: bad config");
+        assert_eq!(
+            explain("note: x\nerror: bad config\n\n"),
+            "The brain stopped: error: bad config"
+        );
         assert!(explain("").contains("did not start"));
     }
 
@@ -213,7 +218,10 @@ mod tests {
             fs::write(path, i.to_string()).unwrap();
         }
         let read = |n: &str| fs::read_to_string(dir.join(n)).unwrap();
-        assert_eq!((read("brain.log"), read("brain.1.log"), read("brain.3.log")), ("4".into(), "3".into(), "1".into()));
+        assert_eq!(
+            (read("brain.log"), read("brain.1.log"), read("brain.3.log")),
+            ("4".into(), "3".into(), "1".into())
+        );
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 4);
         fs::remove_dir_all(&dir).unwrap();
     }

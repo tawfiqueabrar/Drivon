@@ -28,6 +28,9 @@ pub fn set(on: bool) -> Result<(), String> {
     if r.is_ok() || (!on && r == ERROR_FILE_NOT_FOUND) {
         Ok(())
     } else {
-        Err(format!("Windows did not change the startup setting: {}", r.to_hresult().message()))
+        Err(format!(
+            "Windows did not change the startup setting: {}",
+            r.to_hresult().message()
+        ))
     }
 }

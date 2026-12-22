@@ -89,57 +89,69 @@ pub fn main() {
         }
     };
     let to = engine.clone();
-    forward("overlay-clicks", Box::new(move || {
-        for h in hits {
-            let _ = to.send(In::Hit(h));
-        }
-    }));
+    forward(
+        "overlay-clicks",
+        Box::new(move || {
+            for h in hits {
+                let _ = to.send(In::Hit(h));
+            }
+        }),
+    );
     let to = engine.clone();
-    forward("shortcut-presses", Box::new(move || {
-        for h in hot {
-            let _ = to.send(h);
-        }
-    }));
+    forward(
+        "shortcut-presses",
+        Box::new(move || {
+            for h in hot {
+                let _ = to.send(h);
+            }
+        }),
+    );
     let to = engine.clone();
     let event = again.0 as isize;
-    forward("second-start", Box::new(move || {
-        loop {
-            // SAFETY: the event above, open for the whole run.
-            unsafe { WaitForSingleObject(HANDLE(event as *mut _), INFINITE) };
-            let _ = to.send(In::Hot(Hot::Open));
-        }
-    }));
-    let to = engine.clone();
-    forward("user-input", Box::new(move || {
-        let monitor = match Monitor::start() {
-            Ok(m) => m,
-            Err(e) => {
-                // Without it Esc cannot stop anything, so the app says so.
-                let _ = to.send(In::NoStopKey(e));
-                return;
+    forward(
+        "second-start",
+        Box::new(move || {
+            loop {
+                // SAFETY: the event above, open for the whole run.
+                unsafe { WaitForSingleObject(HANDLE(event as *mut _), INFINITE) };
+                let _ = to.send(In::Hot(Hot::Open));
             }
-        };
-        let mut moved = 0.0;
-        loop {
-            let mut last_move = None;
-            for mut e in monitor.drain() {
-                e.t = clock::now();
-                if e.kind == UserEventKind::MouseMove {
-                    last_move = Some(e);
-                } else if to.send(In::User(e)).is_err() {
+        }),
+    );
+    let to = engine.clone();
+    forward(
+        "user-input",
+        Box::new(move || {
+            let monitor = match Monitor::start() {
+                Ok(m) => m,
+                Err(e) => {
+                    // Without it Esc cannot stop anything, so the app says so.
+                    let _ = to.send(In::NoStopKey(e));
                     return;
                 }
+            };
+            let mut moved = 0.0;
+            loop {
+                let mut last_move = None;
+                for mut e in monitor.drain() {
+                    e.t = clock::now();
+                    if e.kind == UserEventKind::MouseMove {
+                        last_move = Some(e);
+                    } else if to.send(In::User(e)).is_err() {
+                        return;
+                    }
+                }
+                // A moving mouse sends hundreds of events a second; a few will do.
+                if let Some(e) = last_move
+                    && e.t - moved > 0.05
+                {
+                    moved = e.t;
+                    let _ = to.send(In::User(e));
+                }
+                std::thread::sleep(Duration::from_millis(10));
             }
-            // A moving mouse sends hundreds of events a second; a few will do.
-            if let Some(e) = last_move
-                && e.t - moved > 0.05
-            {
-                moved = e.t;
-                let _ = to.send(In::User(e));
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-    }));
+        }),
+    );
 
     let quiet = std::env::args().any(|a| a == "--hidden");
     if !first && !quiet {

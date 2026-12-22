@@ -82,11 +82,16 @@ impl Hotkey {
     }
 
     fn join(&self, m: impl Fn(&str) -> String, key: String, by: &str) -> String {
-        let mut out: Vec<String> = [(self.ctrl, "Ctrl"), (self.alt, "Alt"), (self.shift, "Shift"), (self.win, "Win")]
-            .into_iter()
-            .filter(|p| p.0)
-            .map(|p| m(p.1))
-            .collect();
+        let mut out: Vec<String> = [
+            (self.ctrl, "Ctrl"),
+            (self.alt, "Alt"),
+            (self.shift, "Shift"),
+            (self.win, "Win"),
+        ]
+        .into_iter()
+        .filter(|p| p.0)
+        .map(|p| m(p.1))
+        .collect();
         out.push(key);
         out.join(by)
     }
@@ -96,7 +101,8 @@ impl Hotkey {
         if self.key == "escape" {
             return Some("Esc is kept for stopping: Esc twice always stops everything.".into());
         }
-        let function = self.key.starts_with('f') && self.key.len() > 1 || matches!(self.key.as_str(), "pause" | "scrolllock");
+        let function =
+            self.key.starts_with('f') && self.key.len() > 1 || matches!(self.key.as_str(), "pause" | "scrolllock");
         if !(self.ctrl || self.alt || self.win || function) {
             return Some("Add Ctrl, Alt or Win so normal typing never triggers it.".into());
         }
@@ -141,7 +147,10 @@ mod tests {
     #[test]
     fn reads_and_shows_shortcuts() {
         let h = Hotkey::parse("Ctrl+Shift+K").unwrap();
-        assert_eq!((h.vk(), h.text().as_str(), h.display().as_str()), (Some(0x4B), "ctrl+shift+k", "Ctrl + Shift + K"));
+        assert_eq!(
+            (h.vk(), h.text().as_str(), h.display().as_str()),
+            (Some(0x4B), "ctrl+shift+k", "Ctrl + Shift + K")
+        );
         assert_eq!(Hotkey::parse("ctrl+space").unwrap().vk(), Some(0x20));
         assert_eq!(Hotkey::parse("f13").unwrap().vk(), Some(0x7C));
         for bad in ["", "ctrl", "ctrl+", "ctrl+foo", "a+b", "f25"] {

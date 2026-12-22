@@ -264,7 +264,9 @@ impl Actor {
             .find(|e| {
                 (e.role.as_str(), &e.title, &e.label, &e.placeholder, &e.id)
                     == (el.role.as_str(), &el.title, &el.label, &el.placeholder, &el.id)
-                    && [e.x - el.x, e.y - el.y, e.w - el.w, e.h - el.h].iter().all(|d| d.abs() <= 1)
+                    && [e.x - el.x, e.y - el.y, e.w - el.w, e.h - el.h]
+                        .iter()
+                        .all(|d| d.abs() <= 1)
             })
             .ok_or("stale_target")?;
         if current.enabled == Some(false) && *action != AxAction::Focus {

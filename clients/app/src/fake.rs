@@ -196,7 +196,10 @@ impl Platform for Fake {
     }
     fn start_time(&self, pid: u32) -> Option<u64> {
         let w = self.world();
-        w.apps.iter().find(|a| a.binding.pid == pid).map(|a| a.binding.start_time)
+        w.apps
+            .iter()
+            .find(|a| a.binding.pid == pid)
+            .map(|a| a.binding.start_time)
     }
     fn frontmost(&self) -> Option<App> {
         self.world().front.clone()
@@ -205,7 +208,11 @@ impl Platform for Fake {
         self.world().front.clone()
     }
     fn find_app(&self, name: &str) -> Option<App> {
-        self.world().apps.iter().find(|a| a.name.eq_ignore_ascii_case(name)).cloned()
+        self.world()
+            .apps
+            .iter()
+            .find(|a| a.name.eq_ignore_ascii_case(name))
+            .cloned()
     }
     fn activate(&self, a: TargetBinding) -> bool {
         let mut w = self.world();

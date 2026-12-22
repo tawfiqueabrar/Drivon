@@ -96,14 +96,25 @@ impl Target {
         if let Some(rest) = lower.strip_prefix("http://").or_else(|| lower.strip_prefix("https://")) {
             let host = rest.split(['/', '?', '#']).next().unwrap_or("");
             let ok = !host.is_empty() && !host.contains('@') && !t.contains([' ', '"', '\\', '<', '>', '`', '^']);
-            return if ok { Ok(Target::Url(t.into())) } else { Err("open_invalid_url".into()) };
+            return if ok {
+                Ok(Target::Url(t.into()))
+            } else {
+                Err("open_invalid_url".into())
+            };
         }
         if lower.starts_with("mailto:") {
             // An attachment is a file of the user's: a link may not pick one.
             let bad = t.contains([' ', '"', '\\', '<', '>']) || lower.contains("attach");
-            return if bad { Err("open_invalid_url".into()) } else { Ok(Target::Mail(t.into())) };
+            return if bad {
+                Err("open_invalid_url".into())
+            } else {
+                Ok(Target::Mail(t.into()))
+            };
         }
-        let folder = lower.trim_end_matches(" folder").trim_start_matches("the ").trim_start_matches("my ");
+        let folder = lower
+            .trim_end_matches(" folder")
+            .trim_start_matches("the ")
+            .trim_start_matches("my ");
         if let Some((_, f)) = FOLDERS.iter().find(|(n, _)| *n == folder || *n == lower) {
             return Ok(Target::Folder(f));
         }
@@ -119,8 +130,10 @@ impl Target {
         if !t.contains(' ')
             && let Some((name, tld)) = t.rsplit_once('.')
             && !name.is_empty()
-            && ["com", "org", "net", "io", "ai", "dev", "app", "co", "tv", "me", "edu", "gov"]
-                .contains(&tld.to_ascii_lowercase().as_str())
+            && [
+                "com", "org", "net", "io", "ai", "dev", "app", "co", "tv", "me", "edu", "gov",
+            ]
+            .contains(&tld.to_ascii_lowercase().as_str())
         {
             return Ok(Target::Url(format!("https://{t}")));
         }
@@ -179,8 +192,14 @@ pub fn app_score(name: &str, asked: &str) -> u32 {
     {
         return 0;
     }
-    let words: Vec<&str> = n.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
-    let asked: Vec<&str> = a.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let words: Vec<&str> = n
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    let asked: Vec<&str> = a
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
     if asked.is_empty() || !asked.iter().all(|w| words.contains(w)) {
         return 0;
     }
@@ -194,8 +213,14 @@ mod tests {
 
     #[test]
     fn opens_only_links_folders_and_apps() {
-        assert_eq!(Target::parse("https://a.example/x"), Ok(Target::Url("https://a.example/x".into())));
-        assert_eq!(Target::parse("youtube.com"), Ok(Target::Url("https://youtube.com".into())));
+        assert_eq!(
+            Target::parse("https://a.example/x"),
+            Ok(Target::Url("https://a.example/x".into()))
+        );
+        assert_eq!(
+            Target::parse("youtube.com"),
+            Ok(Target::Url("https://youtube.com".into()))
+        );
         assert_eq!(Target::parse("Downloads"), Ok(Target::Folder("downloads")));
         assert_eq!(Target::parse("the documents folder"), Ok(Target::Folder("documents")));
         assert_eq!(Target::parse("Notepad"), Ok(Target::App("Notepad".into())));

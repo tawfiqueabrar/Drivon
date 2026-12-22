@@ -20,19 +20,21 @@ const EVERY: Duration = Duration::from_millis(300);
 pub fn watch() -> Covers {
     let covers = Covers::default();
     let out = covers.clone();
-    let looking = std::thread::Builder::new().name("password-fields".into()).spawn(move || {
-        let (uia, secret) = match super::pc::automation(open) {
-            Ok(u) => u,
-            Err(e) => return eprintln!("password fields cannot be covered: {e}"),
-        };
-        while Arc::strong_count(&out) > 1 {
-            // An app that did not answer keeps what was found before.
-            if let Some(found) = find(&uia, &secret) {
-                *out.lock().unwrap_or_else(|e| e.into_inner()) = found;
+    let looking = std::thread::Builder::new()
+        .name("password-fields".into())
+        .spawn(move || {
+            let (uia, secret) = match super::pc::automation(open) {
+                Ok(u) => u,
+                Err(e) => return eprintln!("password fields cannot be covered: {e}"),
+            };
+            while Arc::strong_count(&out) > 1 {
+                // An app that did not answer keeps what was found before.
+                if let Some(found) = find(&uia, &secret) {
+                    *out.lock().unwrap_or_else(|e| e.into_inner()) = found;
+                }
+                std::thread::sleep(EVERY);
             }
-            std::thread::sleep(EVERY);
-        }
-    });
+        });
     if let Err(e) = looking {
         eprintln!("password fields cannot be covered: {e}");
     }
@@ -65,7 +67,11 @@ fn find(uia: &IUIAutomation, secret: &IUIAutomationCondition) -> Option<Vec<[f64
         if front.0.is_null() {
             return Some(out);
         }
-        let all = uia.ElementFromHandle(front).ok()?.FindAll(TreeScope_Subtree, secret).ok()?;
+        let all = uia
+            .ElementFromHandle(front)
+            .ok()?
+            .FindAll(TreeScope_Subtree, secret)
+            .ok()?;
         for i in 0..all.Length().ok()? {
             out.extend(all.GetElement(i).ok().and_then(|e| place(&e)));
         }

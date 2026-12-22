@@ -27,9 +27,17 @@ use super::wide;
 use crate::engine::In;
 
 const FILES: [(&str, &str, &[u8]); 4] = [
-    ("index.html", "text/html; charset=utf-8", include_bytes!("../../ui/index.html")),
+    (
+        "index.html",
+        "text/html; charset=utf-8",
+        include_bytes!("../../ui/index.html"),
+    ),
     ("app.css", "text/css; charset=utf-8", include_bytes!("../../ui/app.css")),
-    ("app.js", "text/javascript; charset=utf-8", include_bytes!("../../ui/app.js")),
+    (
+        "app.js",
+        "text/javascript; charset=utf-8",
+        include_bytes!("../../ui/app.js"),
+    ),
     ("icon.png", "image/png", include_bytes!("../../ui/icon.png")),
 ];
 /// Where the pages live: wry serves the `drivon` scheme at this address.
@@ -232,7 +240,12 @@ pub fn failed(text: &str) {
     let (text, caption) = (wide(text), wide("DriVon"));
     // SAFETY: NUL-terminated strings that outlive the call.
     unsafe {
-        MessageBoxW(None, PCWSTR(text.as_ptr()), PCWSTR(caption.as_ptr()), MB_OK | MB_ICONERROR);
+        MessageBoxW(
+            None,
+            PCWSTR(text.as_ptr()),
+            PCWSTR(caption.as_ptr()),
+            MB_OK | MB_ICONERROR,
+        );
     }
 }
 
@@ -254,7 +267,16 @@ fn tray() -> Result<Tray, String> {
     let quit = MenuItem::new("Quit DriVon", true, None);
     let line = PredefinedMenuItem::separator;
     menu.append_items(&[
-        &open, &live, &stop, &line(), &talk, &line(), &settings, &history, &line(), &quit,
+        &open,
+        &live,
+        &stop,
+        &line(),
+        &talk,
+        &line(),
+        &settings,
+        &history,
+        &line(),
+        &quit,
     ])
     .map_err(|e| e.to_string())?;
     let ids = vec![
@@ -306,7 +328,11 @@ pub fn run(events: EventLoop<Ui>, engine: Sender<In>, data: PathBuf, visible_in_
                         t.live.set_text(if on { "Stop Live" } else { "Start Live" });
                     }
                     if let (Some(t), Some(l)) = (&tray_icon, changed.get("label").and_then(Value::as_str)) {
-                        let tip = if l.is_empty() { "DriVon".into() } else { format!("DriVon: {l}") };
+                        let tip = if l.is_empty() {
+                            "DriVon".into()
+                        } else {
+                            format!("DriVon: {l}")
+                        };
                         let _ = t.icon.set_tooltip(Some(tip));
                     }
                     state.extend(changed);
@@ -325,7 +351,9 @@ pub fn run(events: EventLoop<Ui>, engine: Sender<In>, data: PathBuf, visible_in_
                 if v.get("do").and_then(Value::as_str) == Some("ready") {
                     if let Some(p) = all.pages.get(&page) {
                         let whole = Value::Object(state.clone());
-                        let _ = p.view.evaluate_script(&format!("window.state && window.state({whole})"));
+                        let _ = p
+                            .view
+                            .evaluate_script(&format!("window.state && window.state({whole})"));
                     }
                 } else {
                     all.asked(&page, v, &engine);
@@ -337,13 +365,19 @@ pub fn run(events: EventLoop<Ui>, engine: Sender<In>, data: PathBuf, visible_in_
                 *flow = ControlFlow::Exit;
             }
             Event::WindowEvent { window_id, event, .. } => {
-                let page = all.pages.iter().find(|(_, p)| p.window.id() == window_id).map(|(n, _)| n.clone());
+                let page = all
+                    .pages
+                    .iter()
+                    .find(|(_, p)| p.window.id() == window_id)
+                    .map(|(n, _)| n.clone());
                 let Some(page) = page else { return };
                 match event {
                     WindowEvent::CloseRequested => all.hide(&page),
                     WindowEvent::Focused(false) if page == "popover" => {
                         // A question stays until it is answered.
-                        let asks = ["consent", "confirm"].iter().any(|k| state.get(*k).is_some_and(|v| !v.is_null()));
+                        let asks = ["consent", "confirm"]
+                            .iter()
+                            .any(|k| state.get(*k).is_some_and(|v| !v.is_null()));
                         if !asks {
                             all.hide(&page);
                             hidden_at = std::time::Instant::now();

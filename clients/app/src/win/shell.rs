@@ -15,8 +15,8 @@ use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, Glo
 use windows::Win32::UI::Shell::{
     ASSOCF_NONE, ASSOCSTR_EXECUTABLE, AssocQueryStringW, BHID_EnumItems, FOLDERID_AppsFolder, FOLDERID_Desktop,
     FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Profile, FOLDERID_Videos,
-    IEnumShellItems, IShellItem, KF_FLAG_DEFAULT, SHGetKnownFolderItem, SHGetKnownFolderPath,
-    SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING, ShellExecuteW,
+    IEnumShellItems, IShellItem, KF_FLAG_DEFAULT, SHGetKnownFolderItem, SHGetKnownFolderPath, SIGDN,
+    SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING, ShellExecuteW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{SW_SHOWNOACTIVATE, SW_SHOWNORMAL};
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
@@ -39,7 +39,11 @@ pub fn execute(what: &str, front: bool) -> Result<(), String> {
         )
     };
     // The call's own convention: a value above 32 is success.
-    if r.0 as usize > 32 { Ok(()) } else { Err("open_failed".into()) }
+    if r.0 as usize > 32 {
+        Ok(())
+    } else {
+        Err("open_failed".into())
+    }
 }
 
 /// What `execute` gets for one of the folders in `platform::FOLDERS`.
@@ -130,7 +134,10 @@ static APPS: Mutex<Option<(Instant, Apps)>> = Mutex::new(None);
 /// The installed app that fits `asked` best: its name and launch id.
 pub fn find_installed(asked: &str) -> Option<(String, String)> {
     let mut cached = APPS.lock().unwrap_or_else(|e| e.into_inner());
-    if cached.as_ref().is_none_or(|(t, _)| t.elapsed() > Duration::from_secs(120)) {
+    if cached
+        .as_ref()
+        .is_none_or(|(t, _)| t.elapsed() > Duration::from_secs(120))
+    {
         *cached = Some((Instant::now(), installed()));
     }
     let (_, apps) = cached.as_ref()?;
@@ -186,7 +193,11 @@ pub fn copy_png(png: &[u8]) -> Result<(), String> {
 }
 
 pub fn copy_text(text: &str) -> Result<(), String> {
-    let units: Vec<u8> = HSTRING::from(text).iter().chain(&[0]).flat_map(|u| u.to_le_bytes()).collect();
+    let units: Vec<u8> = HSTRING::from(text)
+        .iter()
+        .chain(&[0])
+        .flat_map(|u| u.to_le_bytes())
+        .collect();
     // SAFETY: as above.
     unsafe {
         OpenClipboard(None::<HWND>).map_err(|e| format!("copy_failed: {e}"))?;

@@ -88,7 +88,10 @@ fn bench(name: &str, port: u16, script: serde_json::Value, mode: Mode) -> Option
             keys: vec![("OPENAI_API_KEY".into(), "sk-test".into())],
             logs: dir.join("logs"),
             data: dir.join("data"),
-            env: vec![("FREEFALL_OPENAI_BASE_URL".into(), format!("http://127.0.0.1:{}/v1", model.2))],
+            env: vec![(
+                "FREEFALL_OPENAI_BASE_URL".into(),
+                format!("http://127.0.0.1:{}/v1", model.2),
+            )],
         },
         ([127, 0, 0, 1], port).into(),
         Duration::from_secs(25),
@@ -170,7 +173,9 @@ fn text(s: &str) -> Ask {
 #[test]
 fn a_typed_task_types_in_the_app() {
     let script = serde_json::json!({"say": {"write hello": ["type \"hello\"\ndone \"typed it\"\n"]}});
-    let Some(mut b) = bench("task", 18765, script, Mode::Background) else { return };
+    let Some(mut b) = bench("task", 18765, script, Mode::Background) else {
+        return;
+    };
     b.session.ask(text("write hello"));
     b.until("typed", |b| b.did("background Notepad: unicode 5 chars"));
     b.until("finished", |b| b.log.iter().any(|l| l.contains("Clock(")));
@@ -179,12 +184,16 @@ fn a_typed_task_types_in_the_app() {
 #[test]
 fn live_acts_while_the_user_is_still_talking() {
     let script = serde_json::json!({"live": [{"after_chunks": 20, "lines": ["click @\"Save\""]}]});
-    let Some(mut b) = bench("live", 18785, script, Mode::Background) else { return };
+    let Some(mut b) = bench("live", 18785, script, Mode::Background) else {
+        return;
+    };
     b.pc.world().pressable.push([100.0, 100.0, 80.0, 30.0]);
     b.session.ask(Ask::Live {
         provider: "openai-realtime:gpt-realtime-2.1".into(),
     });
-    b.until("live on", |b| b.log.iter().any(|l| l.starts_with("Live(") && l.contains("on: true")));
+    b.until("live on", |b| {
+        b.log.iter().any(|l| l.starts_with("Live(") && l.contains("on: true"))
+    });
     // The user talks without a pause: a tone, 40 ms at a time, in real time.
     let talking = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let voice = std::thread::spawn({
@@ -201,7 +210,9 @@ fn live_acts_while_the_user_is_still_talking() {
     });
     b.until("pressed Save", |b| b.did("press at"));
     let still_talking = !voice.is_finished();
-    b.until("the model heard back", |b| b.model.1.lock().unwrap().iter().any(|e| e["live"] == "result"));
+    b.until("the model heard back", |b| {
+        b.model.1.lock().unwrap().iter().any(|e| e["live"] == "result")
+    });
     talking.store(false, std::sync::atomic::Ordering::SeqCst);
     voice.join().unwrap();
     assert!(still_talking);
@@ -216,7 +227,9 @@ fn a_risky_step_waits_for_a_yes() {
         "say": {"send it": ["click 340 115\ndone \"sent\"\n"]},
         "live": [],
     });
-    let Some(mut b) = bench("confirm", 18805, script, Mode::Background) else { return };
+    let Some(mut b) = bench("confirm", 18805, script, Mode::Background) else {
+        return;
+    };
     b.pc.world().pressable.push([300.0, 100.0, 80.0, 30.0]);
     b.session.ask(text("send it"));
     b.until("asked", |b| b.overlay.with(|s| s.buddy.confirm.is_some()));

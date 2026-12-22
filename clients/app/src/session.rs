@@ -19,7 +19,10 @@ use freefall_client_core::plan::Mapping;
 use freefall_client_core::privacy::{CaptureScope, FrameGuard, ProcessProbe, element_table, plan_capture};
 use freefall_client_core::protocol::{
     self, AxElement, DisplayInfo, ErrorEvent, InputNack, LabelUpdated, Mode, NackScope, SessionCreated, TaskUpdated,
-    brain::{ClockReport, DrawBy, DrawEvent, DrawKind, InkDraw, LiveActivity, LiveState, LiveTranscript, SafetyEvent, SafetyOutcome},
+    brain::{
+        ClockReport, DrawBy, DrawEvent, DrawKind, InkDraw, LiveActivity, LiveState, LiveTranscript, SafetyEvent,
+        SafetyOutcome,
+    },
     ev,
 };
 use freefall_client_core::safety::{Decision, InputArbiter, UserEvent};
@@ -81,15 +84,23 @@ pub struct Config {
 /// What the app asks of a session.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Ask {
-    Text { text: String, replay: bool },
+    Text {
+        text: String,
+        replay: bool,
+    },
     /// 24 kHz mono PCM16 from the microphone.
     Mic(Vec<u8>),
     /// Push to talk ended.
     MicEnd,
-    Live { provider: String },
+    Live {
+        provider: String,
+    },
     LiveStop,
     Memory(String),
-    Task { event: &'static str, id: Value },
+    Task {
+        event: &'static str,
+        id: Value,
+    },
     Insert(String),
     Hit(Hit),
     User(UserEvent),
@@ -116,7 +127,11 @@ pub enum Event {
     Voice(Vec<u8>),
     /// The agent's voice must stop now.
     Hush,
-    Ran { cmd_id: String, line: String, outcome: Outcome },
+    Ran {
+        cmd_id: String,
+        line: String,
+        outcome: Outcome,
+    },
     /// Stopped by the user.
     Stopped,
     Log(String),
@@ -164,10 +179,19 @@ enum Msg {
     Shot(Shot),
     CaptureFailed(String),
     /// The bound app's elements for frame `seq`.
-    Table { seq: u32, frame: [u32; 2], items: Vec<AxElement>, cut: bool },
+    Table {
+        seq: u32,
+        frame: [u32; 2],
+        items: Vec<AxElement>,
+        cut: bool,
+    },
     Answer(Value),
     Focus(Option<Focus>, Option<String>),
-    Ran { ticket: u64, cmd: Cmd, outcome: Outcome },
+    Ran {
+        ticket: u64,
+        cmd: Cmd,
+        outcome: Outcome,
+    },
     Held(Vec<String>),
     Released(NackAfter, Vec<String>),
 }
@@ -179,18 +203,40 @@ struct NackAfter {
 }
 
 enum Job {
-    Run { ticket: u64, cmd: Cmd, line: Line, map: Option<Mapping> },
-    Element { ticket: u64, cmd: Cmd, action: AxAction, chosen: Chosen },
+    Run {
+        ticket: u64,
+        cmd: Cmd,
+        line: Line,
+        map: Option<Mapping>,
+    },
+    Element {
+        ticket: u64,
+        cmd: Cmd,
+        action: AxAction,
+        chosen: Chosen,
+    },
     Release(Option<NackAfter>),
 }
 
 enum AxJob {
-    Table { seq: u32, map: Mapping, app: App },
-    Query { id: String, app: Option<String>, map: Option<Mapping> },
+    Table {
+        seq: u32,
+        map: Mapping,
+        app: App,
+    },
+    Query {
+        id: String,
+        app: Option<String>,
+        map: Option<Mapping>,
+    },
     /// Read ahead for Live: its next click usually asks for these elements.
-    Warm { map: Mapping },
+    Warm {
+        map: Mapping,
+    },
     Forget,
-    Focus { after: Option<String> },
+    Focus {
+        after: Option<String>,
+    },
 }
 
 /// A handle to a running session.
@@ -226,7 +272,13 @@ pub type Connect = Box<dyn FnOnce() -> Result<Box<dyn Transport + Send>, String>
 
 /// Start a session on its own threads. `events` gets everything it says, and
 /// `Closed` last.
-pub fn start(cfg: Config, platform: Arc<dyn Platform>, overlay: Overlay, connect: Connect, events: Sender<Event>) -> Session {
+pub fn start(
+    cfg: Config,
+    platform: Arc<dyn Platform>,
+    overlay: Overlay,
+    connect: Connect,
+    events: Sender<Event>,
+) -> Session {
     let (tx, rx) = channel();
     let closing = Arc::new(AtomicBool::new(false));
     let session = Session {
@@ -328,8 +380,14 @@ impl Run {
         let pace = Arc::new(AtomicU64::new(400));
         let ticket = Arc::new(AtomicU64::new(0));
         thread("capture", {
-            let (p, tx, bound, go, pace, closing) =
-                (platform.clone(), tx.clone(), cfg.bound.clone(), capture_go.clone(), pace.clone(), closing.clone());
+            let (p, tx, bound, go, pace, closing) = (
+                platform.clone(),
+                tx.clone(),
+                cfg.bound.clone(),
+                capture_go.clone(),
+                pace.clone(),
+                closing.clone(),
+            );
             move || capture_loop(&*p, bound, &tx, &go, &pace, &closing)
         });
         thread("actions", {
@@ -425,7 +483,10 @@ impl Run {
                     }
                 }
                 Some(Incoming::Closed) => {
-                    return Ok(self.ws.close_reason().unwrap_or_else(|| "The brain closed the connection.".into()));
+                    return Ok(self
+                        .ws
+                        .close_reason()
+                        .unwrap_or_else(|| "The brain closed the connection.".into()));
                 }
                 None => {}
             }
@@ -466,7 +527,11 @@ impl Run {
             Msg::CaptureFailed(why) => {
                 if self.capture_error.as_deref() != Some(&why) {
                     self.log(format!("capture: {why}"));
-                    let short = if why == NOT_PRIVATE { NOT_PRIVATE } else { "Screen capture failed" };
+                    let short = if why == NOT_PRIVATE {
+                        NOT_PRIVATE
+                    } else {
+                        "Screen capture failed"
+                    };
                     self.overlay.with(|s| s.buddy.error(short, clock::now()));
                     self.say(Event::Error(ErrorEvent {
                         code: "capture_start".into(),
@@ -541,7 +606,8 @@ impl Run {
     }
 
     fn event(&mut self, text: &str) -> Result<(), String> {
-        let env: protocol::Envelope = serde_json::from_str(text).map_err(|e| format!("The brain sent bad data: {e}"))?;
+        let env: protocol::Envelope =
+            serde_json::from_str(text).map_err(|e| format!("The brain sent bad data: {e}"))?;
         let kind = env.kind.as_str();
         if !self.verified && kind != ev::SESSION_CREATED {
             return Ok(());
@@ -674,7 +740,8 @@ impl Run {
                     let fps = if l.on { l.fps.unwrap_or(2.0).max(2.0) } else { 4.0 };
                     self.pace.store((fps.min(8.0) * 100.0) as u64, Ordering::SeqCst);
                     self.overlay.with(|s| {
-                        s.buddy.set(if l.on { State::Listening } else { State::Idle }, None, now);
+                        s.buddy
+                            .set(if l.on { State::Listening } else { State::Idle }, None, now);
                         if let Some(e) = &l.error {
                             s.buddy.error(e, now);
                         }
@@ -839,9 +906,11 @@ impl Run {
         if let Some((NackScope::UserInput, _)) = &nack {
             self.taken = true;
         }
-        let _ = self
-            .jobs
-            .send(Job::Release(nack.map(|(scope, always)| NackAfter { scope, ids, always })));
+        let _ = self.jobs.send(Job::Release(nack.map(|(scope, always)| NackAfter {
+            scope,
+            ids,
+            always,
+        })));
     }
 
     fn answer(&mut self, yes: bool) -> Result<(), String> {
@@ -1095,7 +1164,9 @@ impl Run {
 
     /// Lines that show something: `point`, the drawings, `clear`, `copy`.
     fn show(&mut self, cmd: &Cmd, map: Option<Mapping>) -> Option<Outcome> {
-        let (w, h) = map.map_or((None, None), |m| (Some(i64::from(m.frame[0])), Some(i64::from(m.frame[1]))));
+        let (w, h) = map.map_or((None, None), |m| {
+            (Some(i64::from(m.frame[0])), Some(i64::from(m.frame[1])))
+        });
         let element = self.element(cmd);
         let mut els = Elements::default();
         if let (Some(e), Some(n)) = (&element, element.as_ref().and_then(|e| e.n)) {
@@ -1111,7 +1182,10 @@ impl Run {
         };
         let now = clock::now();
         let verb = c.verb.strip_prefix("el_").unwrap_or(&c.verb).to_string();
-        let target = element.as_ref().zip(self.frames.back()).map(|(e, f)| on_screen(e, &f.2));
+        let target = element
+            .as_ref()
+            .zip(self.frames.back())
+            .map(|(e, f)| on_screen(e, &f.2));
         let done = || Outcome::done("overlay");
         match verb.as_str() {
             "clear" => {
@@ -1124,12 +1198,18 @@ impl Run {
                 };
                 use base64::Engine;
                 let png = base64::engine::general_purpose::STANDARD.decode(&p.png);
-                return Some(match png.map_err(|e| e.to_string()).and_then(|b| {
-                    if self.cfg.mode == Mode::DryRun { Ok(()) } else { self.platform.copy_png(&b) }
-                }) {
-                    Ok(()) => Outcome::done("clipboard"),
-                    Err(e) => Outcome::fail(format!("copy_failed: {e}")),
-                });
+                return Some(
+                    match png.map_err(|e| e.to_string()).and_then(|b| {
+                        if self.cfg.mode == Mode::DryRun {
+                            Ok(())
+                        } else {
+                            self.platform.copy_png(&b)
+                        }
+                    }) {
+                        Ok(()) => Outcome::done("clipboard"),
+                        Err(e) => Outcome::fail(format!("copy_failed: {e}")),
+                    },
+                );
             }
             "point_at" | "point" | "point_el" => {
                 let m = map?;
@@ -1182,7 +1262,9 @@ impl Run {
             return Some(Outcome::fail("no_frame_mapping"));
         };
         let r = self.overlay.with(|s| {
-            let bounds = s.display_at(target.map_or(pt(m.region[0], m.region[1]), |r| r.center())).0;
+            let bounds = s
+                .display_at(target.map_or(pt(m.region[0], m.region[1]), |r| r.center()))
+                .0;
             let p = place(&verb, &c.args, &m, target, bounds);
             let anchored = p.is_some();
             let p = match p {
@@ -1206,7 +1288,10 @@ impl Run {
         let Some(m) = self.frames.back().map(|f| f.2) else {
             return;
         };
-        let shape = match serde_json::to_value(i.shape).ok().and_then(|v| v.as_str().map(str::to_string)) {
+        let shape = match serde_json::to_value(i.shape)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_string))
+        {
             Some(s) if s == "clear" => {
                 self.overlay.with(|s| s.board.clear());
                 return;
@@ -1234,14 +1319,21 @@ impl Run {
 }
 
 fn first_word(s: &str) -> &str {
-    s.split(|c: char| !(c.is_ascii_alphabetic() || c == '_')).next().unwrap_or("")
+    s.split(|c: char| !(c.is_ascii_alphabetic() || c == '_'))
+        .next()
+        .unwrap_or("")
 }
 
 /// An element's box on the screen.
 fn on_screen(e: &AxElement, m: &Mapping) -> Rect {
     let [rx, ry, rw, rh] = m.region;
     let (kx, ky) = (rw / f64::from(m.frame[0].max(1)), rh / f64::from(m.frame[1].max(1)));
-    rect(rx + e.x as f64 * kx, ry + e.y as f64 * ky, e.w as f64 * kx, e.h as f64 * ky)
+    rect(
+        rx + e.x as f64 * kx,
+        ry + e.y as f64 * ky,
+        e.w as f64 * kx,
+        e.h as f64 * ky,
+    )
 }
 
 /// A problem in at most 40 characters, for the companion.
@@ -1278,7 +1370,14 @@ impl ProcessProbe for Probe<'_> {
     }
 }
 
-fn capture_loop(p: &dyn Platform, bound: Option<App>, tx: &Sender<Msg>, go: &AtomicBool, pace: &AtomicU64, closing: &AtomicBool) {
+fn capture_loop(
+    p: &dyn Platform,
+    bound: Option<App>,
+    tx: &Sender<Msg>,
+    go: &AtomicBool,
+    pace: &AtomicU64,
+    closing: &AtomicBool,
+) {
     p.thread();
     let done = || closing.load(Ordering::SeqCst);
     let mut cap = loop {
@@ -1319,7 +1418,11 @@ fn capture_loop(p: &dyn Platform, bound: Option<App>, tx: &Sender<Msg>, go: &Ato
         }
         let every = 100.0 / pace.load(Ordering::SeqCst).max(50) as f64;
         let left = every - (clock::now() - t0);
-        std::thread::sleep(Duration::from_secs_f64(if go.load(Ordering::SeqCst) { left.max(0.005) } else { 0.02 }));
+        std::thread::sleep(Duration::from_secs_f64(if go.load(Ordering::SeqCst) {
+            left.max(0.005)
+        } else {
+            0.02
+        }));
     }
 }
 
@@ -1341,13 +1444,18 @@ fn one_shot(
             .iter()
             .filter(|w| w.owner == b.binding && w.on_screen)
             .max_by(|a, b| (a.rect[2] * a.rect[3]).total_cmp(&(b.rect[2] * b.rect[3])))
-            .map_or_else(|| p.pointer(), |w| (w.rect[0] + w.rect[2] / 2.0, w.rect[1] + w.rect[3] / 2.0)),
+            .map_or_else(
+                || p.pointer(),
+                |w| (w.rect[0] + w.rect[2] / 2.0, w.rect[1] + w.rect[3] / 2.0),
+            ),
         None => p.pointer(),
     };
     let displays = cap.displays();
     let display = displays
         .iter()
-        .find(|d| px >= d.origin[0] && px < d.origin[0] + d.width_pt && py >= d.origin[1] && py < d.origin[1] + d.height_pt)
+        .find(|d| {
+            px >= d.origin[0] && px < d.origin[0] + d.width_pt && py >= d.origin[1] && py < d.origin[1] + d.height_pt
+        })
         .or(displays.first())
         .ok_or("no display")?
         .id;
@@ -1387,7 +1495,15 @@ fn action_loop(p: Arc<dyn Platform>, cfg: &Config, tx: &Sender<Msg>, rx: &Receiv
                 let released = a.as_mut().map(Actor::release).unwrap_or_default();
                 n.map(|n| Msg::Released(n, released))
             }
-            (Job::Run { ticket: t, cmd, line, map }, a) => {
+            (
+                Job::Run {
+                    ticket: t,
+                    cmd,
+                    line,
+                    map,
+                },
+                a,
+            ) => {
                 if !current(t) {
                     continue; // stopped before it began
                 }
@@ -1402,9 +1518,21 @@ fn action_loop(p: Arc<dyn Platform>, cfg: &Config, tx: &Sender<Msg>, rx: &Receiv
                     (_, Ok(a)) => a.run(&line, map.as_ref(), cmd.mode),
                     (_, Err(e)) => Outcome::fail(e.clone()),
                 };
-                Some(Msg::Ran { ticket: t, cmd, outcome })
+                Some(Msg::Ran {
+                    ticket: t,
+                    cmd,
+                    outcome,
+                })
             }
-            (Job::Element { ticket: t, cmd, action, chosen }, a) => {
+            (
+                Job::Element {
+                    ticket: t,
+                    cmd,
+                    action,
+                    chosen,
+                },
+                a,
+            ) => {
                 if !current(t) {
                     continue;
                 }
@@ -1412,7 +1540,11 @@ fn action_loop(p: Arc<dyn Platform>, cfg: &Config, tx: &Sender<Msg>, rx: &Receiv
                     Ok(a) => a.run_element(&action, &chosen, cmd.mode),
                     Err(e) => Outcome::fail(e.clone()),
                 };
-                Some(Msg::Ran { ticket: t, cmd, outcome })
+                Some(Msg::Ran {
+                    ticket: t,
+                    cmd,
+                    outcome,
+                })
             }
         };
         let held = actor.as_ref().map(Actor::held).unwrap_or_default();

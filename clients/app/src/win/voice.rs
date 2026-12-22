@@ -61,7 +61,9 @@ pub fn mic(wanted: &str, mut to: Box<dyn FnMut(MicChunk) + Send>) -> Result<Box<
                     .then(|| host.input_devices().ok()?.find(|d| name(d) == wanted))
                     .flatten();
                 // One that was unplugged: the default takes its place.
-                let device = chosen.or_else(|| host.default_input_device()).ok_or("No microphone was found.")?;
+                let device = chosen
+                    .or_else(|| host.default_input_device())
+                    .ok_or("No microphone was found.")?;
                 let config = device.default_input_config().map_err(|e| format!("{DENIED} ({e})"))?;
                 let feed = Feed::new(config.sample_rate(), config.channels());
                 let stream = input(&device, config.sample_format(), config.into(), tx)?;
@@ -157,7 +159,11 @@ fn input(
         SampleFormat::U16 => open!(u16),
         SampleFormat::U8 => open!(u8),
         SampleFormat::F64 => open!(f64),
-        f => return Err(format!("This microphone uses a sound format DriVon does not know ({f}).")),
+        f => {
+            return Err(format!(
+                "This microphone uses a sound format DriVon does not know ({f})."
+            ));
+        }
     }
     .map_err(|e| format!("{DENIED} ({e})"))
 }
@@ -165,7 +171,11 @@ fn input(
 enum Say {
     /// 24 kHz mono PCM16, as it arrives.
     Pcm(Vec<u8>),
-    Text { text: String, voice: String, rate: f64 },
+    Text {
+        text: String,
+        voice: String,
+        rate: f64,
+    },
 }
 
 /// Plays the agent's voice.
@@ -216,7 +226,12 @@ impl Speaker {
                 *u.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now() + left + Duration::from_millis(250);
             }
         });
-        Speaker { tx, round, queue, until }
+        Speaker {
+            tx,
+            round,
+            queue,
+            until,
+        }
     }
 
     fn send(&self, s: Say) {
@@ -250,7 +265,11 @@ impl Speaker {
 fn open_speakers(queue: Arc<Mutex<VecDeque<f32>>>) -> Result<(Stream, u32), String> {
     let device = cpal::default_host().default_output_device().ok_or("no speakers")?;
     let config = device.default_output_config().map_err(|e| e.to_string())?;
-    let (rate, channels, format) = (config.sample_rate(), usize::from(config.channels()), config.sample_format());
+    let (rate, channels, format) = (
+        config.sample_rate(),
+        usize::from(config.channels()),
+        config.sample_format(),
+    );
     let config: StreamConfig = config.into();
     macro_rules! open {
         ($t:ty) => {
@@ -328,7 +347,10 @@ fn wav(b: &[u8]) -> Option<(Vec<u8>, u32)> {
         } else if id == b"data" {
             let (channels, rate, 16) = format? else { return None };
             let data = &b[body..(body + size).min(b.len())];
-            let first = data.chunks_exact(channels.max(1) * 2).flat_map(|f| [f[0], f[1]]).collect();
+            let first = data
+                .chunks_exact(channels.max(1) * 2)
+                .flat_map(|f| [f[0], f[1]])
+                .collect();
             return Some((first, rate));
         }
         at = body + size + size % 2;
@@ -350,6 +372,10 @@ mod tests {
             return;
         }
         let (pcm, rate) = synthesize("Hello", "", 1.0).unwrap();
-        assert!(rate >= 8000 && pcm.len() > rate as usize / 4, "{} bytes at {rate} Hz", pcm.len());
+        assert!(
+            rate >= 8000 && pcm.len() > rate as usize / 4,
+            "{} bytes at {rate} Hz",
+            pcm.len()
+        );
     }
 }

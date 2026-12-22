@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::LazyLock;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
@@ -127,6 +128,9 @@ impl Window {
     }
 
     fn show(&mut self, s: &Surface, hide: bool) {
+        // For tests that take pictures of the screen, as for the app's windows.
+        static PICTURED: LazyLock<bool> = LazyLock::new(|| std::env::var_os("DRIVON_SHOW_IN_CAPTURES").is_some());
+        let hide = hide && !*PICTURED;
         // SAFETY: calls on this thread's own window.
         unsafe {
             if self.hidden_from_capture != Some(hide) {
@@ -137,7 +141,11 @@ impl Window {
             if s.interactive != self.interactive {
                 let ex = GetWindowLongPtrW(self.h, GWL_EXSTYLE);
                 let through = WS_EX_TRANSPARENT.0 as isize;
-                SetWindowLongPtrW(self.h, GWL_EXSTYLE, if s.interactive { ex & !through } else { ex | through });
+                SetWindowLongPtrW(
+                    self.h,
+                    GWL_EXSTYLE,
+                    if s.interactive { ex & !through } else { ex | through },
+                );
                 self.interactive = s.interactive;
             }
             if let Some(p) = &s.pixels {

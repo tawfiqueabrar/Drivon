@@ -21,6 +21,7 @@ use windows::Graphics::Capture::{
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
 use windows::Graphics::SizeInt32;
+use windows::Security::Authorization::AppCapabilityAccess::AppCapabilityAccessStatus;
 use windows::Win32::Foundation::{HMODULE, LPARAM, RECT};
 use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE, D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP};
 use windows::Win32::Graphics::Direct3D11::{
@@ -155,8 +156,9 @@ impl Stream {
         static ASKED: std::sync::Once = std::sync::Once::new();
         ASKED.call_once(|| {
             let answer = GraphicsCaptureAccess::RequestAccessAsync(GraphicsCaptureAccessKind::Borderless);
-            if let Err(e) = answer.and_then(|a| a.join()) {
-                eprintln!("capture: Windows keeps its yellow frame: {e}");
+            match answer.and_then(|a| a.join()) {
+                Ok(AppCapabilityAccessStatus::Allowed) => {}
+                other => eprintln!("capture: Windows keeps its yellow frame: {other:?}"),
             }
         });
         if let Err(e) = session.SetIsBorderRequired(false) {

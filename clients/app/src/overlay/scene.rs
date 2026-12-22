@@ -104,7 +104,8 @@ impl Scene {
     pub fn frame(&mut self, now: f64) -> (Vec<Surface>, bool) {
         let mut out = Vec::new();
         let scale = self.display_at(self.buddy.tip).1;
-        let mut moving = self.buddy.advance(self.pointer, scale, now) && (self.buddy.visible || self.buddy.confirm.is_some());
+        let mut moving =
+            self.buddy.advance(self.pointer, scale, now) && (self.buddy.visible || self.buddy.confirm.is_some());
         self.board.expire(now);
         moving |= self.board.items.iter().any(|i| i.moving(now));
         if self.copied.is_some_and(|(_, t)| now - t > 1.5) {
@@ -159,7 +160,12 @@ impl Scene {
             let mut r = i.place.rect.grow(100.0 * s, 100.0 * s);
             if let Some(t) = &i.text {
                 let w = self.fonts.measure(&[(t, font(15.0 * s, 600))], None).0 + 60.0 * s;
-                r = r.union(&rect(i.place.anchor.x - w, i.place.anchor.y - 50.0 * s, 2.0 * w, 100.0 * s));
+                r = r.union(&rect(
+                    i.place.anchor.x - w,
+                    i.place.anchor.y - 50.0 * s,
+                    2.0 * w,
+                    100.0 * s,
+                ));
             }
             if let Some(r) = r.clip(&bounds) {
                 area = Some(area.map_or(r, |a| a.union(&r)));
@@ -202,7 +208,11 @@ impl Scene {
                 });
                 continue;
             }
-            let home = if i.anchored { i.place.rect.center() } else { self.pointer };
+            let home = if i.anchored {
+                i.place.rect.center()
+            } else {
+                self.pointer
+            };
             let (bounds, s) = self.display_at(home);
             if let Some((canvas, hits)) = self.card(&i, now, bounds, s, copied) {
                 self.cards_seen.insert(i.serial, (canvas.rect(), copied, hits.clone()));
@@ -232,7 +242,10 @@ impl Scene {
         let inner = width - 2.0 * pad;
         let head = 34.0 * s;
         let max = (bounds.h * 0.7).min(560.0 * s);
-        let body: f64 = blocks.iter().map(|b| block_height(&mut self.fonts, b, inner, s) + 8.0 * s).sum();
+        let body: f64 = blocks
+            .iter()
+            .map(|b| block_height(&mut self.fonts, b, inner, s) + 8.0 * s)
+            .sum();
         let height = (head + body + 6.0 * s).min(max);
         let area = bounds.grow(-12.0 * s, -36.0 * s);
         let near = i.anchored.then_some(if i.place.rect.w > 26.5 {
@@ -255,7 +268,11 @@ impl Scene {
             }
         }
         panel(&mut c, r, 14.0 * s, th, s);
-        c.fill_round(rect(r.x + 5.0 * s, r.y + 10.0 * s, 3.0 * s, r.h - 20.0 * s), 1.5 * s, accent);
+        c.fill_round(
+            rect(r.x + 5.0 * s, r.y + 10.0 * s, 3.0 * s, r.h - 20.0 * s),
+            1.5 * s,
+            accent,
+        );
         logo(&mut c, pt(r.x + pad, r.y + 11.0 * s), 0.62 * s, accent);
         c.text(
             &mut self.fonts,
@@ -310,7 +327,11 @@ impl Scene {
         let (bounds, s) = self.display_at(self.buddy.tip);
         let (w, pad) = (320.0 * s, 14.0 * s);
         let f = font(13.0 * s, 600);
-        let text = self.fonts.measure(&[(&q.summary, f)], Some(w - 2.0 * pad)).1.min(120.0 * s);
+        let text = self
+            .fonts
+            .measure(&[(&q.summary, f)], Some(w - 2.0 * pad))
+            .1
+            .min(120.0 * s);
         let h = 34.0 * s + text + 14.0 * s + 32.0 * s + 14.0 * s;
         let tip = self.buddy.tip;
         let r = place_card(
@@ -409,7 +430,12 @@ impl Scene {
         let bubble = b.bubble.as_ref().filter(|_| b.confirm.is_none()).map(|q| {
             let max = 280.0 * s;
             let (w, h) = self.fonts.measure(&[(&q.text, bf)], Some(max));
-            let mut r = rect(body.x + 6.0 * s, body.bottom() + 12.0 * s, w.min(max) + 24.0 * s, h + 16.0 * s);
+            let mut r = rect(
+                body.x + 6.0 * s,
+                body.bottom() + 12.0 * s,
+                w.min(max) + 24.0 * s,
+                h + 16.0 * s,
+            );
             if r.right() > bounds.right() - 8.0 * s {
                 r.x = (bounds.right() - 8.0 * s - r.w).max(bounds.x);
             }
@@ -440,7 +466,11 @@ impl Scene {
         if let Some((p, t)) = b.ripple {
             let k = ((now - t) / 0.5).clamp(0.0, 1.0);
             let d = 2.0 * (4.0 + 22.0 * k) * s;
-            c.stroke_oval(rect(p.x - d / 2.0, p.y - d / 2.0, d, d), main.a(0.7 * (1.0 - k)), 2.0 * s);
+            c.stroke_oval(
+                rect(p.x - d / 2.0, p.y - d / 2.0, d, d),
+                main.a(0.7 * (1.0 - k)),
+                2.0 * s,
+            );
         }
         if state == State::Listening {
             for ring in 0..2 {
@@ -453,7 +483,11 @@ impl Scene {
                 );
             }
         }
-        let breath = if state == State::Idle { 0.0 } else { (now * 2.6).sin() * 0.5 + 0.5 };
+        let breath = if state == State::Idle {
+            0.0
+        } else {
+            (now * 2.6).sin() * 0.5 + 0.5
+        };
         let shake = if state == State::Error && b.since(now) < 0.4 {
             (now * 60.0).sin() * 2.5 * s
         } else {
@@ -577,8 +611,18 @@ fn pill(c: &mut Canvas, f: &mut Fonts, text: &str, r: Rect, color: Rgba, s: f64)
     logo(c, pt(r.x + 8.0 * s, r.center().y - 6.5 * s), 0.6 * s, WHITE);
     let font = font(12.5 * s, 600);
     let h = f.measure(&[(text, font)], None).1;
-    let ink = if color.0 * 0.3 + color.1 * 0.59 + color.2 * 0.11 > 0.82 { hex(0x15171C) } else { WHITE };
-    c.text(f, &[(text, font)], pt(r.x + 26.0 * s, r.center().y - h / 2.0), ink, None);
+    let ink = if color.0 * 0.3 + color.1 * 0.59 + color.2 * 0.11 > 0.82 {
+        hex(0x15171C)
+    } else {
+        WHITE
+    };
+    c.text(
+        f,
+        &[(text, font)],
+        pt(r.x + 26.0 * s, r.center().y - h / 2.0),
+        ink,
+        None,
+    );
 }
 
 fn pill_size(f: &mut Fonts, text: &str, s: f64) -> (f64, f64) {
@@ -592,7 +636,10 @@ fn label_rect(i: &Item, size: (f64, f64), b: Rect, s: f64) -> Rect {
     let p = &i.place;
     let mut r = match i.shape.as_str() {
         "arrow" | "line" => {
-            let (a, z) = (p.points.first().copied().unwrap_or(p.anchor), p.points.last().copied().unwrap_or(p.anchor));
+            let (a, z) = (
+                p.points.first().copied().unwrap_or(p.anchor),
+                p.points.last().copied().unwrap_or(p.anchor),
+            );
             let y = if a.y <= z.y { a.y - h - 8.0 * s } else { a.y + 8.0 * s };
             rect(a.x - w / 2.0, y, w, h)
         }
@@ -633,13 +680,23 @@ fn draw_item(c: &mut Canvas, f: &mut Fonts, i: &Item, now: f64, bounds: Rect, s:
     let text = i.text.clone().unwrap_or_default();
     match i.shape.as_str() {
         "step" => {
-            let grow = if k < 0.7 { 0.6 + 0.48 * k / 0.7 } else { 1.08 - 0.08 * (k - 0.7) / 0.3 };
+            let grow = if k < 0.7 {
+                0.6 + 0.48 * k / 0.7
+            } else {
+                1.08 - 0.08 * (k - 0.7) / 0.3
+            };
             let d = 26.0 * s * grow;
             let r = rect(i.place.anchor.x - d / 2.0, i.place.anchor.y - d / 2.0, d, d);
             c.shadow(r, d / 2.0, 4.0 * s, 0.3 * alpha);
             c.fill_oval(r, color);
             c.stroke_oval(r, WHITE.a(alpha), 2.0 * s);
-            c.text_center(f, &i.step.to_string(), font(13.0 * s * grow, 700), r.center(), WHITE.a(alpha));
+            c.text_center(
+                f,
+                &i.step.to_string(),
+                font(13.0 * s * grow, 700),
+                r.center(),
+                WHITE.a(alpha),
+            );
         }
         "label" => {}
         "text" => {
@@ -649,7 +706,13 @@ fn draw_item(c: &mut Canvas, f: &mut Fonts, i: &Item, now: f64, bounds: Rect, s:
             let h = f.measure(&[(&text, tf)], None).1;
             let at = pt(p.x + 20.0 * s, p.y - h / 2.0);
             for (dx, dy) in [(1.0, 1.0), (-1.0, 0.0), (0.0, -1.0), (1.0, 0.0)] {
-                c.text(f, &[(&text, tf)], pt(at.x + dx * s, at.y + dy * s), BLACK.a(0.4 * alpha), None);
+                c.text(
+                    f,
+                    &[(&text, tf)],
+                    pt(at.x + dx * s, at.y + dy * s),
+                    BLACK.a(0.4 * alpha),
+                    None,
+                );
             }
             c.text(f, &[(&text, tf)], at, color, None);
             return;
@@ -779,7 +842,11 @@ fn spans(text: &str, size: f64, weight: u16) -> Vec<(String, super::paint::Font)
             out.push((rest.to_string(), base));
             break;
         };
-        let mark = if rest[i..].starts_with("**") { "**" } else { &rest[i..i + 1] };
+        let mark = if rest[i..].starts_with("**") {
+            "**"
+        } else {
+            &rest[i..i + 1]
+        };
         let after = &rest[i + mark.len()..];
         match after.find(mark) {
             Some(j) if j > 0 && !after.starts_with(' ') => {
@@ -841,7 +908,13 @@ fn draw_block(c: &mut Canvas, f: &mut Fonts, b: &Block, p: Pt, width: f64, th: T
         Block::Code(_) => {
             let h = block_height(f, b, width, s);
             c.fill_round(rect(p.x, p.y, width, h), 6.0 * s, th.sunken);
-            c.text(f, &refs(&sp), pt(p.x + indent, p.y + 8.0 * s), th.ink, Some(width - 2.0 * indent));
+            c.text(
+                f,
+                &refs(&sp),
+                pt(p.x + indent, p.y + 8.0 * s),
+                th.ink,
+                Some(width - 2.0 * indent),
+            );
             return;
         }
         Block::Bullet(_) => c.fill_oval(
@@ -931,7 +1004,15 @@ mod tests {
         .enumerate()
         {
             let mut s = scene(420.0, 170.0, 1.5);
-            s.buddy.set(st, if st == State::Working { Some("Clicking Save") } else { None }, 1.0);
+            s.buddy.set(
+                st,
+                if st == State::Working {
+                    Some("Clicking Save")
+                } else {
+                    None
+                },
+                1.0,
+            );
             s.buddy.bubble = Some(Bubble {
                 text: "Opening your calendar".into(),
                 says: true,
@@ -941,7 +1022,10 @@ mod tests {
             let b = out.iter().find(|x| x.key == Key::Buddy).unwrap();
             let p = b.pixels.as_ref().unwrap();
             assert!(p.data().iter().any(|v| *v != 0), "{st:?} is blank");
-            assert_eq!(b.hits.iter().any(|h| h.1 == Hit::Stop), matches!(st, State::Working | State::Thinking));
+            assert_eq!(
+                b.hits.iter().any(|h| h.1 == Hit::Stop),
+                matches!(st, State::Working | State::Thinking)
+            );
         }
     }
 
@@ -952,17 +1036,48 @@ mod tests {
         let add = |s: &mut Scene, shape: &str, a: Value, p: Placement| {
             s.board.add(Item::new(shape, &args(a), p, true, 0.0)).unwrap();
         };
-        add(&mut s, "box", json!({"label": "Search here", "keep": true}), placed(rect(60.0, 80.0, 180.0, 40.0), vec![]));
+        add(
+            &mut s,
+            "box",
+            json!({"label": "Search here", "keep": true}),
+            placed(rect(60.0, 80.0, 180.0, 40.0), vec![]),
+        );
         add(
             &mut s,
             "arrow",
             json!({"label": "This one", "keep": true, "color": "blue"}),
-            placed(rect(300.0, 200.0, 200.0, 100.0), vec![pt(300.0, 200.0), pt(500.0, 300.0)]),
+            placed(
+                rect(300.0, 200.0, 200.0, 100.0),
+                vec![pt(300.0, 200.0), pt(500.0, 300.0)],
+            ),
         );
-        add(&mut s, "step", json!({"n": 2, "label": "Then save", "keep": true, "color": "purple"}), placed(rect(387.0, 387.0, 26.0, 26.0), vec![pt(400.0, 400.0)]));
-        add(&mut s, "circle", json!({"keep": true, "color": "green"}), placed(rect(600.0, 60.0, 120.0, 120.0), vec![]));
-        add(&mut s, "marker", json!({"keep": true, "color": "yellow"}), placed(rect(60.0, 300.0, 200.0, 20.0), vec![pt(60.0, 300.0), pt(160.0, 320.0), pt(260.0, 300.0)]));
-        add(&mut s, "text", json!({"text": "Bonjour नमस्ते", "keep": true}), placed(rect(60.0, 450.0, 26.0, 26.0), vec![pt(60.0, 450.0)]));
+        add(
+            &mut s,
+            "step",
+            json!({"n": 2, "label": "Then save", "keep": true, "color": "purple"}),
+            placed(rect(387.0, 387.0, 26.0, 26.0), vec![pt(400.0, 400.0)]),
+        );
+        add(
+            &mut s,
+            "circle",
+            json!({"keep": true, "color": "green"}),
+            placed(rect(600.0, 60.0, 120.0, 120.0), vec![]),
+        );
+        add(
+            &mut s,
+            "marker",
+            json!({"keep": true, "color": "yellow"}),
+            placed(
+                rect(60.0, 300.0, 200.0, 20.0),
+                vec![pt(60.0, 300.0), pt(160.0, 320.0), pt(260.0, 300.0)],
+            ),
+        );
+        add(
+            &mut s,
+            "text",
+            json!({"text": "Bonjour नमस्ते", "keep": true}),
+            placed(rect(60.0, 450.0, 26.0, 26.0), vec![pt(60.0, 450.0)]),
+        );
         let out = shot("drawings", &mut s, 3.0);
         assert!(out[0].key == Key::Ink && out[0].pixels.is_some() && !out[0].interactive);
         let (again, moving) = s.frame(3.1);
@@ -977,7 +1092,15 @@ mod tests {
         let mut s = scene(900.0, 600.0, 1.0);
         s.buddy.visible = false;
         let text = "# Three ways\nUse **bold** or `code`.\n\n- First thing\n- Second thing\n\n1. Do this\n2. Then that\n\n```\ncargo test\n```";
-        s.board.add(Item::new("answer", &args(json!({"text": text})), Placement::default(), false, 0.0)).unwrap();
+        s.board
+            .add(Item::new(
+                "answer",
+                &args(json!({"text": text})),
+                Placement::default(),
+                false,
+                0.0,
+            ))
+            .unwrap();
         let out = shot("answer", &mut s, 2.0);
         assert!(out[0].interactive);
         for h in [Hit::Copy(1), Hit::Insert(1), Hit::Close(1)] {

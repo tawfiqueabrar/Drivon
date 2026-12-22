@@ -39,7 +39,12 @@ pub fn status(url: &str, headers: &[(&str, String)]) -> Option<u32> {
             return None;
         }
         let _ = WinHttpSetTimeouts(session.0, 5000, 5000, 10_000, 10_000);
-        let connection = Handle(WinHttpConnect(session.0, PCWSTR(host.as_ptr()), INTERNET_DEFAULT_HTTPS_PORT, 0));
+        let connection = Handle(WinHttpConnect(
+            session.0,
+            PCWSTR(host.as_ptr()),
+            INTERNET_DEFAULT_HTTPS_PORT,
+            0,
+        ));
         if connection.0.is_null() {
             return None;
         }

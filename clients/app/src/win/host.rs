@@ -113,7 +113,10 @@ impl Host for WinHost {
     }
 
     fn shortcuts(&self, keys: [Option<Hotkey>; 3]) -> Vec<String> {
-        let shown = keys.iter().map(|k| k.as_ref().map(Hotkey::display).unwrap_or_default()).collect();
+        let shown = keys
+            .iter()
+            .map(|k| k.as_ref().map(Hotkey::display).unwrap_or_default())
+            .collect();
         let _ = self.ui.send_event(Ui::Shortcuts(shown));
         self.shortcuts.set(keys)
     }

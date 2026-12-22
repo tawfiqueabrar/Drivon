@@ -58,7 +58,11 @@ impl Host for TestHost {
         Ok(())
     }
     fn check_key(&self, _: &str, key: &str) -> Verdict {
-        if key == "wrong" { Verdict::Refused } else { Verdict::Valid }
+        if key == "wrong" {
+            Verdict::Refused
+        } else {
+            Verdict::Valid
+        }
     }
     fn python(&self) -> Option<PathBuf> {
         Some(self.python.clone())
@@ -218,18 +222,30 @@ fn from_the_first_run_to_a_click_while_talking() {
     a.ui(json!({"do": "save_key", "name": "OPENAI_API_KEY", "value": "wrong"}));
     a.until("a wrong key is refused", |s, _| s.state["key_note"]["ok"] == false);
     a.ui(json!({"do": "save_key", "name": "OPENAI_API_KEY", "value": " sk-test\n"}));
-    a.until("the key is saved", |s, _| s.keys.get("OPENAI_API_KEY").is_some_and(|k| k == "sk-test"));
+    a.until("the key is saved", |s, _| {
+        s.keys.get("OPENAI_API_KEY").is_some_and(|k| k == "sk-test")
+    });
     a.ui(json!({"do": "onboarded"}));
     a.until("the brain runs", |s, _| s.state["status"] == "ready");
-    assert_eq!(a.seen.lock().unwrap().state["connected"], false, "connected before the user agreed");
+    assert_eq!(
+        a.seen.lock().unwrap().state["connected"],
+        false,
+        "connected before the user agreed"
+    );
 
     // Live asks who may get the voice, then acts while the user still talks.
     a.ui(json!({"do": "live", "on": true}));
-    a.until("it asks first", |s, _| s.state["consent"]["text"].as_str().is_some_and(|t| t.contains("OpenAI")));
+    a.until("it asks first", |s, _| {
+        s.state["consent"]["text"]
+            .as_str()
+            .is_some_and(|t| t.contains("OpenAI"))
+    });
     assert_eq!(a.seen.lock().unwrap().mics, 0, "listened before the user agreed");
     a.ui(json!({"do": "consent", "on": true}));
     a.until("Live is on", |s, _| s.state["live_on"] == true);
-    a.until("it pressed Save", |_, done| done.iter().any(|d| d.starts_with("press at")));
+    a.until("it pressed Save", |_, done| {
+        done.iter().any(|d| d.starts_with("press at"))
+    });
     assert_eq!(a.seen.lock().unwrap().state["live"], true, "the user was still talking");
     a.ui(json!({"do": "live", "on": false}));
     a.until("Live went into the history", |s, _| {
@@ -239,9 +255,13 @@ fn from_the_first_run_to_a_click_while_talking() {
     // A typed task in an app it opens itself: it knows which field has the
     // keyboard there, so it does not ask. Its answer, and the memory of it.
     a.ui(json!({"do": "ask", "text": "write hello"}));
-    a.until("it typed", |_, done| done.iter().any(|d| d.contains("unicode 12 chars")));
+    a.until("it typed", |_, done| {
+        done.iter().any(|d| d.contains("unicode 12 chars"))
+    });
     a.until("it remembers", |s, _| s.state["memory"]["tasks"][0] == "write hello");
-    a.until("the task ended", |s, _| s.state["task"].is_null() && s.state["history"][0]["title"] == "write hello");
+    a.until("the task ended", |s, _| {
+        s.state["task"].is_null() && s.state["history"][0]["title"] == "write hello"
+    });
 
     // A replay plans the same task and touches nothing.
     let before = a.pc.world().done.iter().filter(|d| d.contains("chars")).count();
@@ -261,7 +281,9 @@ fn from_the_first_run_to_a_click_while_talking() {
     // Drive needs its own yes.
     a.ui(json!({"do": "mode", "mode": "drive"}));
     a.ui(json!({"do": "mode", "mode": "drive", "agree": true}));
-    a.until("Drive is on", |s, _| s.state["mode"] == "drive" && s.state["settings"]["drive_consent"] == true);
+    a.until("Drive is on", |s, _| {
+        s.state["mode"] == "drive" && s.state["settings"]["drive_consent"] == true
+    });
     a.tx.send(In::Quit).unwrap();
     a.until("it quit", |s, _| s.quit);
     let _ = std::fs::remove_dir_all(&a.dir);

@@ -303,7 +303,11 @@ mod tests {
             data: vec![255; 160],
         };
         let mut img = white.clone();
-        cover(&mut img, [100.0, 50.0, 10.0, 4.0], &[[102.0, 51.0, 3.0, 2.0], [500.0, 500.0, 9.0, 9.0]]);
+        cover(
+            &mut img,
+            [100.0, 50.0, 10.0, 4.0],
+            &[[102.0, 51.0, 3.0, 2.0], [500.0, 500.0, 9.0, 9.0]],
+        );
         let black = |x: usize, y: usize| img.data[(y * 10 + x) * 4] == 0;
         assert!(black(2, 1) && black(4, 2));
         assert!(!black(1, 1) && !black(5, 1) && !black(2, 0) && !black(2, 3));

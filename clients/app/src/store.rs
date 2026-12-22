@@ -151,7 +151,15 @@ fn preference(text: &str) -> Option<String> {
         }
     }
     [
-        "i prefer ", "i always ", "i never ", "i like ", "i use ", "call me ", "always ", "never ", "my name is ",
+        "i prefer ",
+        "i always ",
+        "i never ",
+        "i like ",
+        "i use ",
+        "call me ",
+        "always ",
+        "never ",
+        "my name is ",
     ]
     .iter()
     .any(|p| starts(p))
@@ -161,7 +169,10 @@ fn preference(text: &str) -> Option<String> {
 /// The text without anything that looks like a secret.
 fn clean(text: &str) -> Option<String> {
     let lower = text.to_lowercase();
-    if ["password", "passcode", "api key", "secret", "token"].iter().any(|w| lower.contains(w)) {
+    if ["password", "passcode", "api key", "secret", "token"]
+        .iter()
+        .any(|w| lower.contains(w))
+    {
         return None;
     }
     let secret = |w: &str| {
@@ -177,7 +188,9 @@ fn clean(text: &str) -> Option<String> {
 }
 
 pub fn epoch() -> f64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64())
 }
 
 pub struct Store {
@@ -269,7 +282,10 @@ mod tests {
         s.save_settings().unwrap();
         s.save_history().unwrap();
         let s = Store::open(&d);
-        assert_eq!((s.settings.mode.as_str(), s.history[0].state.as_str()), ("drive", "stopped"));
+        assert_eq!(
+            (s.settings.mode.as_str(), s.history[0].state.as_str()),
+            ("drive", "stopped")
+        );
         fs::write(d.join("settings.json"), "{oops").unwrap();
         assert_eq!(Store::open(&d).settings, Settings::default());
         assert!(d.join("settings.damaged.json").exists());
@@ -288,7 +304,15 @@ mod tests {
         m.record("open notepad");
         m.record("log in with password hunter2");
         m.record("use sk1234567890abcdefghijkl now");
-        assert_eq!(m.tasks, ["use now", "open notepad", "Remember that my editor is Vim", "I prefer dark mode"]);
+        assert_eq!(
+            m.tasks,
+            [
+                "use now",
+                "open notepad",
+                "Remember that my editor is Vim",
+                "I prefer dark mode"
+            ]
+        );
         assert_eq!(m.preferences, ["my editor is Vim", "I prefer dark mode"]);
         assert!(m.context().starts_with("Stated preferences: my editor is Vim | "));
         for i in 0..50 {

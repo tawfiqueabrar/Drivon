@@ -120,9 +120,13 @@ pub fn key_names() -> Vec<&'static str> {
 /// OpenAI's (speech to text and the safety check). Others stay stored.
 pub fn brain_keys(provider_name: &str, live: &str) -> Vec<&'static str> {
     let mut out: Vec<&'static str> = Vec::new();
-    for k in [provider(provider_name).key, Some(live_key(live)), Some("OPENAI_API_KEY")]
-        .into_iter()
-        .flatten()
+    for k in [
+        provider(provider_name).key,
+        Some(live_key(live)),
+        Some("OPENAI_API_KEY"),
+    ]
+    .into_iter()
+    .flatten()
     {
         if !out.contains(&k) {
             out.push(k);
@@ -186,7 +190,9 @@ pub fn disclosure(names: &[String], private_app: Option<&str>, memory: bool) -> 
         None => "your screen".into(),
     };
     let mut s = if names.is_empty() {
-        format!("DriVon reads {what}, your voice and the text of the app you are using on this PC only, while it is running.")
+        format!(
+            "DriVon reads {what}, your voice and the text of the app you are using on this PC only, while it is running."
+        )
     } else {
         format!(
             "DriVon sends {what}, your voice and the text of the app you are using to {}, while it is running.",
@@ -236,8 +242,14 @@ mod tests {
 
     #[test]
     fn the_brain_gets_only_the_keys_it_needs() {
-        assert_eq!(brain_keys("Anthropic", LIVE_MODELS[0].0), ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY"]);
-        assert_eq!(brain_keys("Gemini", LIVE_MODELS[0].0), ["GEMINI_API_KEY", "OPENAI_API_KEY"]);
+        assert_eq!(
+            brain_keys("Anthropic", LIVE_MODELS[0].0),
+            ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY"]
+        );
+        assert_eq!(
+            brain_keys("Gemini", LIVE_MODELS[0].0),
+            ["GEMINI_API_KEY", "OPENAI_API_KEY"]
+        );
         assert!(is_inherited_key("Groq_api_key") && !is_inherited_key("PATH"));
     }
 }

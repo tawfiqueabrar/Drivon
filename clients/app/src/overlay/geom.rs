@@ -69,9 +69,7 @@ pub fn bounding(pts: &[Pt]) -> Rect {
 }
 
 pub fn length(pts: &[Pt]) -> f64 {
-    pts.windows(2)
-        .map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y))
-        .sum()
+    pts.windows(2).map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y)).sum()
 }
 
 /// The point at `fraction` of the way along `pts`.
@@ -228,7 +226,13 @@ fn global(m: &Mapping, x: f64, y: f64) -> Pt {
 /// Place `shape` from a parsed drawing line's arguments. `element`: the
 /// screen rectangle of the element it names. None: the drawing has no place
 /// of its own (a plain `answer`), or the numbers are missing.
-pub fn place(shape: &str, a: &Map<String, Value>, m: &Mapping, element: Option<Rect>, bounds: Rect) -> Option<Placement> {
+pub fn place(
+    shape: &str,
+    a: &Map<String, Value>,
+    m: &Mapping,
+    element: Option<Rect>,
+    bounds: Rect,
+) -> Option<Placement> {
     if let Some(el) = element {
         return on_element(shape, el, bounds);
     }
@@ -350,11 +354,32 @@ mod tests {
 
     #[test]
     fn frame_pixels_land_on_the_screen() {
-        let p = place("box", &args(json!({"x": 10, "y": 20, "w": 30, "h": 40})), &map(), None, SCREEN).unwrap();
+        let p = place(
+            "box",
+            &args(json!({"x": 10, "y": 20, "w": 30, "h": 40})),
+            &map(),
+            None,
+            SCREEN,
+        )
+        .unwrap();
         assert_eq!(p.rect, rect(120.0, 90.0, 60.0, 80.0));
-        let p = place("circle", &args(json!({"x": 100, "y": 100, "r": 10})), &map(), None, SCREEN).unwrap();
+        let p = place(
+            "circle",
+            &args(json!({"x": 100, "y": 100, "r": 10})),
+            &map(),
+            None,
+            SCREEN,
+        )
+        .unwrap();
         assert_eq!(p.rect, rect(280.0, 230.0, 40.0, 40.0));
-        let p = place("pen", &args(json!({"x": 0, "y": 0, "moves": [[5, 0], [0, 5]]})), &map(), None, SCREEN).unwrap();
+        let p = place(
+            "pen",
+            &args(json!({"x": 0, "y": 0, "moves": [[5, 0], [0, 5]]})),
+            &map(),
+            None,
+            SCREEN,
+        )
+        .unwrap();
         assert_eq!(p.points.last(), Some(&pt(110.0, 60.0)));
         assert!(place("answer", &args(json!({"text": "hi"})), &map(), None, SCREEN).is_none());
     }
@@ -364,7 +389,10 @@ mod tests {
         let el = rect(110.0, 60.0, 100.0, 30.0);
         let p = place("arrow", &Map::new(), &map(), Some(el), SCREEN).unwrap();
         assert!(SCREEN.contains(p.points[0]), "{p:?}");
-        assert!(!el.contains(p.points[1]) && el.grow(8.0, 8.0).contains(p.points[1]), "{p:?}");
+        assert!(
+            !el.contains(p.points[1]) && el.grow(8.0, 8.0).contains(p.points[1]),
+            "{p:?}"
+        );
     }
 
     #[test]

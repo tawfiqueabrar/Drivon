@@ -196,7 +196,14 @@ fn rounded(r: Rect, radius: f64) -> Option<Path> {
     p.move_to(start.0, start.1);
     let mut side = |x: f64, y: f64, c1: (f64, f64), c2: (f64, f64), to: (f64, f64)| {
         p.line_to(x as f32, y as f32);
-        p.cubic_to(c1.0 as f32, c1.1 as f32, c2.0 as f32, c2.1 as f32, to.0 as f32, to.1 as f32);
+        p.cubic_to(
+            c1.0 as f32,
+            c1.1 as f32,
+            c2.0 as f32,
+            c2.1 as f32,
+            to.0 as f32,
+            to.1 as f32,
+        );
     };
     side(e - q, t, (e - q + k, t), (e, t + q - k), (e, t + q));
     side(e, b - q, (e, b - q + k), (e - q + k, b), (e - q, b));
@@ -326,7 +333,10 @@ impl Canvas {
             return (0.0, 0.0);
         }
         let mut b = f.shape(spans, width);
-        let (ox, oy) = ((p.x - self.origin.x).round() as i32, (p.y - self.origin.y).round() as i32);
+        let (ox, oy) = (
+            (p.x - self.origin.x).round() as i32,
+            (p.y - self.origin.y).round() as i32,
+        );
         let (w, h) = (self.map.width() as i32, self.map.height() as i32);
         let color = cosmic_text::Color::rgba(
             (c.0 * 255.0) as u8,
@@ -377,8 +387,13 @@ fn over(d: PremultipliedColorU8, r: u8, g: u8, b: u8, a: u8) -> PremultipliedCol
     let inv = 255 - a;
     let mix = |s: u8, d: u8| ((u32::from(s) * a + u32::from(d) * inv + 127) / 255) as u8;
     let na = ((a * 255 + u32::from(d.alpha()) * inv + 127) / 255) as u8;
-    PremultipliedColorU8::from_rgba(mix(r, d.red()).min(na), mix(g, d.green()).min(na), mix(b, d.blue()).min(na), na)
-        .unwrap_or(d)
+    PremultipliedColorU8::from_rgba(
+        mix(r, d.red()).min(na),
+        mix(g, d.green()).min(na),
+        mix(b, d.blue()).min(na),
+        na,
+    )
+    .unwrap_or(d)
 }
 
 /// The companion's outline: a drop whose tip is at `tip`, leaning by `tilt`

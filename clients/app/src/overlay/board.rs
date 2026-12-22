@@ -81,7 +81,11 @@ impl Item {
 
     pub fn progress(&self, t: f64) -> f64 {
         let u = ((t - self.start) / self.draw_time.max(1e-6)).clamp(0.0, 1.0);
-        if is_ink(&self.shape) { u } else { 1.0 - (1.0 - u).powi(3) }
+        if is_ink(&self.shape) {
+            u
+        } else {
+            1.0 - (1.0 - u).powi(3)
+        }
     }
 
     /// It changes between now and the next frame.
@@ -140,7 +144,9 @@ impl Board {
             .and_then(|n| self.items.iter().position(|i| i.name.as_ref() == Some(n)));
         let kept = self.items.iter().filter(|i| i.keep()).count();
         if item.keep() && kept >= MAX_KEPT && !same.is_some_and(|i| self.items[i].keep()) {
-            return Err(format!("draw_limit: at most {MAX_KEPT} kept drawings; erase some first"));
+            return Err(format!(
+                "draw_limit: at most {MAX_KEPT} kept drawings; erase some first"
+            ));
         }
         self.next += 1;
         item.serial = self.next;

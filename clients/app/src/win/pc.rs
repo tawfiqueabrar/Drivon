@@ -86,7 +86,10 @@ fn description(path: &str) -> Option<String> {
             return None;
         }
         let lang = std::slice::from_raw_parts(p.cast::<u16>(), 2);
-        let (p, n) = query(&format!("\\StringFileInfo\\{:04x}{:04x}\\FileDescription", lang[0], lang[1]))?;
+        let (p, n) = query(&format!(
+            "\\StringFileInfo\\{:04x}{:04x}\\FileDescription",
+            lang[0], lang[1]
+        ))?;
         let s = std::slice::from_raw_parts(p.cast::<u16>(), n);
         Some(String::from_utf16_lossy(s).trim_end_matches('\0').trim().to_string())
     }
@@ -98,7 +101,9 @@ fn app_of(pid: u32) -> Option<App> {
             pid,
             start_time: probe::start_time(pid)?,
         },
-        name: probe::image_path(pid).map(|p| name_of(&p)).unwrap_or_else(|| "this app".into()),
+        name: probe::image_path(pid)
+            .map(|p| name_of(&p))
+            .unwrap_or_else(|| "this app".into()),
     })
 }
 
@@ -264,9 +269,8 @@ impl Platform for Pc {
 
     fn open(&self, what: &Target, front: bool) -> Result<Opened, String> {
         let before: Vec<isize> = probe::windows().iter().map(|w| w.0).collect();
-        let same_file = |path: String| {
-            move |pid: u32| probe::image_path(pid).is_some_and(|p| p.eq_ignore_ascii_case(&path))
-        };
+        let same_file =
+            |path: String| move |pid: u32| probe::image_path(pid).is_some_and(|p| p.eq_ignore_ascii_case(&path));
         let app = match what {
             Target::Url(u) => {
                 shell::execute(u, front)?;
@@ -298,7 +302,9 @@ impl Platform for Pc {
                 } else {
                     let (name, id) = shell::find_installed(asked).ok_or("open_not_found")?;
                     shell::launch(&id, front)?;
-                    opened_window(&before, &|pid| app_of(pid).is_some_and(|a| app_score(&a.name, &name) >= 80))
+                    opened_window(&before, &|pid| {
+                        app_of(pid).is_some_and(|a| app_score(&a.name, &name) >= 80)
+                    })
                 }
             }
         };

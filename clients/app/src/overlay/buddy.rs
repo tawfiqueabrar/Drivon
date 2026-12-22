@@ -58,7 +58,12 @@ impl Bubble {
     fn fade_start(&self) -> f64 {
         let words = self.text.split_whitespace().count() as f64;
         // What it heard goes away too, once nothing new is heard.
-        self.start + if self.says { self.typed() + 3.0 + 0.04 * words } else { 4.0 }
+        self.start
+            + if self.says {
+                self.typed() + 3.0 + 0.04 * words
+            } else {
+                4.0
+            }
     }
 
     /// The text shown so far: what it says is typed out.
@@ -68,7 +73,10 @@ impl Bubble {
         }
         let n = self.text.chars().count();
         let per = 0.022_f64.min(0.9 / n.max(1) as f64);
-        self.text.chars().take(((t - self.start) / per).max(0.0) as usize).collect()
+        self.text
+            .chars()
+            .take(((t - self.start) / per).max(0.0) as usize)
+            .collect()
     }
 
     pub fn opacity(&self, t: f64) -> f64 {
@@ -267,7 +275,11 @@ impl Buddy {
         let before = self.tip;
         if let Some(f) = &self.flight {
             let u = ((now - f.start) / f.time.max(1e-6)).clamp(0.0, 1.0);
-            let eased = if u < 0.5 { 4.0 * u * u * u } else { 1.0 - (-2.0 * u + 2.0).powi(3) / 2.0 };
+            let eased = if u < 0.5 {
+                4.0 * u * u * u
+            } else {
+                1.0 - (-2.0 * u + 2.0).powi(3) / 2.0
+            };
             if let Some(p) = along(&f.path, eased) {
                 self.tip = p;
             }
@@ -297,7 +309,11 @@ impl Buddy {
                 self.velocity = Pt::default();
             }
         }
-        let vx = if dt > 0.0 { (self.tip.x - before.x) / dt / scale } else { 0.0 };
+        let vx = if dt > 0.0 {
+            (self.tip.x - before.x) / dt / scale
+        } else {
+            0.0
+        };
         let goal = (vx / 60.0).clamp(-40.0, 40.0);
         self.tilt += (goal - self.tilt) * (dt * 14.0).min(1.0);
         if self.tilt.abs() < 0.3 && goal == 0.0 {

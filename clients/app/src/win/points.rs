@@ -67,7 +67,9 @@ unsafe fn press(e: &IUIAutomationElement) -> Option<bool> {
             return Some(p.Select().is_ok());
         }
         if let Ok(p) = e.GetCurrentPatternAs::<IUIAutomationExpandCollapsePattern>(UIA_ExpandCollapsePatternId) {
-            let open = p.CurrentExpandCollapseState().is_ok_and(|s| s == ExpandCollapseState_Expanded);
+            let open = p
+                .CurrentExpandCollapseState()
+                .is_ok_and(|s| s == ExpandCollapseState_Expanded);
             return Some(if open { p.Collapse() } else { p.Expand() }.is_ok());
         }
         None
@@ -123,7 +125,9 @@ impl Points for WinPoints {
                 self.field = None;
                 return None;
             }
-            let p = e.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId).ok()?;
+            let p = e
+                .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+                .ok()?;
             if p.CurrentIsReadOnly().map_or(true, |b| b.as_bool()) {
                 return None;
             }

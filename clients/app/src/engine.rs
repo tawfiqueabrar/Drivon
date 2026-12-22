@@ -15,6 +15,7 @@ use freefall_client_core::transport::WsTransport;
 use serde_json::{Value, json};
 
 use crate::brainproc::{self, Brain, Launch};
+use crate::clock;
 use crate::hotkey::Hotkey;
 use crate::overlay::buddy::State;
 use crate::overlay::scene::Hit;
@@ -22,7 +23,6 @@ use crate::platform::Platform;
 use crate::providers::{self, LIVE_MODELS, PROVIDERS, Setup};
 use crate::session::{self, Ask, Config, Event, Overlay, Session};
 use crate::store::{self, Step, Store, Task};
-use crate::clock;
 
 /// One 40 ms piece of the microphone, or why it stopped.
 pub type MicChunk = Result<(Vec<u8>, f32), String>;
@@ -124,7 +124,11 @@ pub enum In {
     Brain(u64, Result<Brain, String>),
     Session(u64, Event),
     Mic(u64, MicChunk),
-    KeyChecked { name: String, key: String, verdict: Verdict },
+    KeyChecked {
+        name: String,
+        key: String,
+        verdict: Verdict,
+    },
     /// The keyboard cannot be watched, so Esc cannot stop anything.
     NoStopKey(String),
     Quit,
@@ -244,7 +248,9 @@ impl Engine {
             last: Value::Null,
             quit: false,
         };
-        let spawned = std::thread::Builder::new().name("engine".into()).spawn(move || engine.run(&rx));
+        let spawned = std::thread::Builder::new()
+            .name("engine".into())
+            .spawn(move || engine.run(&rx));
         if let Err(e) = spawned {
             eprintln!("cannot start the engine thread: {e}");
         }
@@ -423,7 +429,10 @@ impl Engine {
                 Some(a) => Some(a),
                 None => {
                     // Never the whole screen instead of the one app.
-                    let why = format!("{} is not open. Open it, or turn private mode off in Settings.", s.private_app);
+                    let why = format!(
+                        "{} is not open. Open it, or turn private mode off in Settings.",
+                        s.private_app
+                    );
                     self.waiting.clear();
                     self.fail("Open the shared app first", &why);
                     return;
@@ -439,7 +448,11 @@ impl Engine {
             confirmations: s.confirm_risky,
             drawings_visible: s.drawings_visible,
             speak_live: s.live_voice,
-            memory: if s.memory { self.store.memory.context() } else { String::new() },
+            memory: if s.memory {
+                self.store.memory.context()
+            } else {
+                String::new()
+            },
         };
         let (events, rx) = channel();
         let (tx, n) = (self.tx.clone(), self.generation);
@@ -495,7 +508,10 @@ impl Engine {
         } else {
             providers::provider(&s.provider).key
         }?;
-        let who = PROVIDERS.iter().find(|p| p.key == Some(key)).map_or("this model", |p| p.name);
+        let who = PROVIDERS
+            .iter()
+            .find(|p| p.key == Some(key))
+            .map_or("this model", |p| p.name);
         self.host.key(key).is_none().then_some((key, who))
     }
 
@@ -551,7 +567,10 @@ impl Engine {
             return;
         }
         if let Some((_, who)) = self.missing_key(false) {
-            self.fail("Add a key first", &format!("{who} needs a key. Paste it in Settings, Models."));
+            self.fail(
+                "Add a key first",
+                &format!("{who} needs a key. Paste it in Settings, Models."),
+            );
             return;
         }
         if self.agree_first(false, Wants::Talk).is_none() {
@@ -618,7 +637,8 @@ impl Engine {
         }
         let provider = self.store.settings.live_provider.clone();
         self.ask(Ask::Live { provider });
-        self.overlay.with(|s| s.buddy.set(State::Listening, Some("Starting Live"), clock::now()));
+        self.overlay
+            .with(|s| s.buddy.set(State::Listening, Some("Starting Live"), clock::now()));
     }
 
     fn live_end(&mut self) {
@@ -803,8 +823,9 @@ impl Engine {
                     self.host.show("popover");
                     return;
                 }
-                let (mic, asks): (Vec<Ask>, Vec<Ask>) =
-                    std::mem::take(&mut self.waiting).into_iter().partition(|a| self.live && matches!(a, Ask::Mic(_)));
+                let (mic, asks): (Vec<Ask>, Vec<Ask>) = std::mem::take(&mut self.waiting)
+                    .into_iter()
+                    .partition(|a| self.live && matches!(a, Ask::Mic(_)));
                 if let Some(s) = &self.session {
                     for a in asks {
                         s.ask(a);
@@ -830,7 +851,10 @@ impl Engine {
                     self.mic = None;
                     (self.listening, self.live) = (false, false);
                     self.waiting.clear();
-                    self.fail("Connection lost", &format!("The connection to the brain was lost ({why})."));
+                    self.fail(
+                        "Connection lost",
+                        &format!("The connection to the brain was lost ({why})."),
+                    );
                     return;
                 }
                 if was && self.live {
@@ -903,14 +927,30 @@ impl Engine {
                 }
             }
             Event::Transcript(t) => {
-                let to = if t.role == Speaker::User { &mut self.heard } else { &mut self.said };
-                *to = t.text.chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect();
+                let to = if t.role == Speaker::User {
+                    &mut self.heard
+                } else {
+                    &mut self.said
+                };
+                *to = t
+                    .text
+                    .chars()
+                    .rev()
+                    .take(400)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect();
             }
             Event::Voice(pcm) => self.host.play(pcm),
             Event::Hush => self.host.hush(),
             Event::Ran { cmd_id, line, outcome } => {
                 if self.task.is_none() {
-                    let title = if self.live && !self.heard.is_empty() { self.heard.clone() } else { line.clone() };
+                    let title = if self.live && !self.heard.is_empty() {
+                        self.heard.clone()
+                    } else {
+                        line.clone()
+                    };
                     self.begin_task(cmd_id.clone(), title);
                 }
                 let refused = outcome.error.as_deref().is_some_and(|e| e.contains("need drive mode"));
@@ -1089,7 +1129,11 @@ impl Engine {
             }
             "try_voice" => {
                 let x = &self.store.settings;
-                self.host.speak("This is how I sound. Hold the talk shortcut and tell me what to do.", &x.voice, x.voice_rate);
+                self.host.speak(
+                    "This is how I sound. Hold the talk shortcut and tell me what to do.",
+                    &x.voice,
+                    x.voice_rate,
+                );
             }
             "show" => self.host.show(s("page")),
             "logs" => {
@@ -1237,9 +1281,13 @@ impl Engine {
                     self.note = Some("That key cannot be used as a shortcut.".into());
                     return;
                 };
-                let taken = [("talk_key", &s.talk_key), ("open_key", &s.open_key), ("live_key", &s.live_key)]
-                    .iter()
-                    .any(|(k, v)| *k != key && **v == h.text());
+                let taken = [
+                    ("talk_key", &s.talk_key),
+                    ("open_key", &s.open_key),
+                    ("live_key", &s.live_key),
+                ]
+                .iter()
+                .any(|(k, v)| *k != key && **v == h.text());
                 let why = h
                     .problem()
                     .or_else(|| taken.then(|| "Each shortcut has to be different.".into()));
@@ -1273,7 +1321,11 @@ impl Engine {
             return;
         }
         if !key.is_ascii() || key.len() > 500 {
-            self.key_note = Some((name.into(), "That does not look like a key. Copy it again and paste it here.".into(), false));
+            self.key_note = Some((
+                name.into(),
+                "That does not look like a key. Copy it again and paste it here.".into(),
+                false,
+            ));
             return;
         }
         self.key_note = Some((name.into(), "Checking the key…".into(), true));
