@@ -421,6 +421,9 @@ pub struct AxQuery {
     pub query_id: String,
     #[serde(default)]
     pub app: Option<String>,
+    /// Capability `ax.at`: only the element under this frame pixel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<[i64; 2]>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]

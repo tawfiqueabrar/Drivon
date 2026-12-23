@@ -75,6 +75,8 @@ pub struct Config {
     pub drive_consent: bool,
     /// Private mode: only this app is seen and used.
     pub bound: Option<App>,
+    /// Ask before every risky step. Off: only before paying, deleting or using a
+    /// password when the user did not ask for it.
     pub confirmations: bool,
     pub drawings_visible: bool,
     pub speak_live: bool,
@@ -227,6 +229,8 @@ enum AxJob {
     Query {
         id: String,
         app: Option<String>,
+        /// Only the element under this pixel of the frame.
+        at: Option<[i64; 2]>,
         map: Option<Mapping>,
     },
     /// Read ahead for Live: its next click usually asks for these elements.
@@ -580,7 +584,15 @@ impl Run {
         if self.id.is_some() || self.n > 0 {
             return Ok(());
         }
-        let mut caps = vec!["ax.query", "ax.elements", "live", "voice.out", "routines", "draw"];
+        let mut caps = vec![
+            "ax.query",
+            "ax.at",
+            "ax.elements",
+            "live",
+            "voice.out",
+            "routines",
+            "draw",
+        ];
         if self.cfg.drawings_visible && self.cfg.bound.is_none() {
             caps.push("draw.visible");
         }
@@ -593,7 +605,7 @@ impl Run {
             "capabilities": caps,
             "drive_consent": self.cfg.drive_consent,
             "capture": if self.cfg.bound.is_some() { "app" } else { "screen" },
-            "confirmations": self.cfg.confirmations,
+            "confirmations": if self.cfg.confirmations { json!(true) } else { json!("unasked") },
             "platform": "windows",
         });
         if let Some(a) = &self.cfg.bound {
@@ -737,6 +749,7 @@ impl Run {
                     let _ = self.ax.send(AxJob::Query {
                         id: q.query_id,
                         app: q.app,
+                        at: q.at,
                         map,
                     });
                 }
@@ -1660,7 +1673,22 @@ fn ax_loop(p: &dyn Platform, bound: Option<App>, tx: &Sender<Msg>, rx: &Receiver
                 }
                 Ok(())
             }
-            AxJob::Query { id, app, map } => {
+            AxJob::Query {
+                id,
+                at: Some([x, y]),
+                map,
+                ..
+            } => {
+                let found = map
+                    .and_then(|m| m.to_global(x, y).ok())
+                    .and_then(|(x, y)| points.at(x, y));
+                let elements: Vec<Value> = found
+                    .map(|f| json!({"role": f.role, "title": f.title, "dialog": f.context}))
+                    .into_iter()
+                    .collect();
+                tx.send(Msg::Answer(json!({"query_id": id, "elements": elements})))
+            }
+            AxJob::Query { id, app, map, .. } => {
                 let app = bound
                     .clone()
                     .or_else(|| app.and_then(|n| p.find_app(&n)))

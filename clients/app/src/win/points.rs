@@ -47,6 +47,30 @@ impl WinPoints {
         }
     }
 
+    unsafe fn describe(e: &IUIAutomationElement) -> Option<Focus> {
+        // SAFETY: property reads on a live element.
+        unsafe {
+            let pid = e.CurrentProcessId().ok()? as u32;
+            if pid == std::process::id() {
+                return None;
+            }
+            let secret = e.CurrentIsPassword().map_or(true, |p| p.as_bool());
+            let title = probe::title(GetForegroundWindow().0 as isize);
+            let path = probe::image_path(pid).unwrap_or_default();
+            let program = path.rsplit('\\').next().unwrap_or_default().to_ascii_lowercase();
+            Some(Focus {
+                role: if secret { "secure field" } else { Self::role(e) }.into(),
+                title: if secret {
+                    String::new()
+                } else {
+                    e.CurrentName().map(|n| n.to_string()).unwrap_or_default()
+                },
+                context: (!title.is_empty()).then_some(title),
+                program: (!program.is_empty()).then_some(program),
+            })
+        }
+    }
+
     unsafe fn role(e: &IUIAutomationElement) -> &'static str {
         // SAFETY: a property read on a live element.
         uia::role(unsafe { e.CurrentControlType() }.map(|c| c.0).unwrap_or(0))
@@ -141,25 +165,31 @@ impl Points for WinPoints {
 
     fn focus(&mut self) -> Option<Focus> {
         // SAFETY: reads on this thread's own client.
+        unsafe { Self::describe(&self.uia.GetFocusedElement().ok()?) }
+    }
+
+    fn at(&mut self, x: f64, y: f64) -> Option<Focus> {
+        let at = POINT {
+            x: x.floor() as i32,
+            y: y.floor() as i32,
+        };
+        // SAFETY: reads on this thread's own client.
         unsafe {
-            let e = self.uia.GetFocusedElement().ok()?;
-            if e.CurrentProcessId().ok()? as u32 == std::process::id() {
-                return None;
+            let mut e = self.uia.ElementFromPoint(at).ok()?;
+            // A button's label or picture is a part of the button.
+            for _ in 0..UP {
+                if !matches!(Self::role(&e), "text" | "image" | "group") {
+                    break;
+                }
+                let Ok(up) = self.walker.GetParentElement(&e) else {
+                    break;
+                };
+                if matches!(Self::role(&up), "document" | "window") {
+                    break;
+                }
+                e = up;
             }
-            let secret = e.CurrentIsPassword().map_or(true, |p| p.as_bool());
-            let title = probe::title(GetForegroundWindow().0 as isize);
-            let path = probe::image_path(e.CurrentProcessId().ok()? as u32).unwrap_or_default();
-            let program = path.rsplit('\\').next().unwrap_or_default().to_ascii_lowercase();
-            Some(Focus {
-                role: if secret { "secure field" } else { Self::role(&e) }.into(),
-                title: if secret {
-                    String::new()
-                } else {
-                    e.CurrentName().map(|n| n.to_string()).unwrap_or_default()
-                },
-                context: (!title.is_empty()).then_some(title),
-                program: (!program.is_empty()).then_some(program),
-            })
+            Self::describe(&e)
         }
     }
 }

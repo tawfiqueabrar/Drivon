@@ -449,7 +449,7 @@ impl Engine {
             mode,
             drive_consent: s.drive_consent,
             bound,
-            confirmations: s.confirm_risky,
+            confirmations: s.ask_first,
             drawings_visible: s.drawings_visible,
             speak_live: s.live_voice,
             memory: if s.memory {
@@ -1259,8 +1259,8 @@ impl Engine {
             ("voice", Some(t), ..) => s.voice = t,
             ("microphone", Some(t), ..) => s.microphone = t,
             ("voice_rate", _, _, Some(r)) => s.voice_rate = r.clamp(0.5, 2.0),
-            ("confirm_risky", _, Some(b), _) => {
-                s.confirm_risky = b;
+            ("ask_first", _, Some(b), _) => {
+                s.ask_first = b;
                 again = true;
             }
             ("drawings_visible", _, Some(b), _) => {

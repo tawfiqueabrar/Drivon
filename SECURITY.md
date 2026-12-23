@@ -14,8 +14,10 @@ not in a public issue.
   DriVon.
 - **You can always stop it.** Esc twice ends the task and Live. In Drive,
   touching the mouse or keyboard pauses it.
-- **It asks first** before it sends a message, deletes, pays or signs in. You
-  can turn this off in Settings, Safety.
+- **Your word is the approval.** DriVon does what you tell it. It asks first
+  before it pays, deletes or uses a password when you did not ask for that. A
+  model or, without one, a list of words judges this, so it can miss a case.
+  "Ask me before every risky step" in Settings, Safety, asks every time.
 - **Passwords.** What is in a password field is never read. Password fields of
   the app in front are painted black in the pictures the model gets. That is
   best effort: a field an app does not report to Windows, or one that appeared

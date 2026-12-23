@@ -27,6 +27,11 @@ user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
 user32.GetAncestor.restype = wintypes.HWND
 user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 DOCUMENTS = Path.home() / "Documents"
+# A chat with one message box, whose title says what was sent.
+CHAT = (
+    "data:text/html,<title>Chat</title><h2>Sara</h2><input aria-label=Message autofocus size=40 "
+    "onkeydown=\"if(event.key=='Enter'){document.title='Sent: '+value;value=''}\">"
+).replace('"', '\\"')
 
 
 def windows() -> list[tuple[int, str]]:
@@ -72,25 +77,14 @@ def keyboard() -> str:
     return subprocess.run(["powershell", "-NoProfile", "-c", ask], capture_output=True, text=True).stdout.strip()
 
 
-def approve() -> None:
-    """Click Approve when DriVon asks: saving a file does."""
-    cards = [h for h, _ in windows() if class_of(h) == "DriVonOverlay"]
-    rects = []
-    for h in cards:
+def asks() -> bool:
+    """DriVon waits for an Approve. The other overlay is as large as the screen."""
+    for h in [h for h, _ in windows() if class_of(h) == "DriVonOverlay"]:
         r = wintypes.RECT()
         user32.GetWindowRect(h, ctypes.byref(r))
-        rects.append((r.right - r.left, r.bottom - r.top, r.left, r.top))
-    # The other overlay is as large as the screen.
-    for w, h, x, y in rects:
-        if 100 < w < 600 and 60 < h < 300:
-            print("    asked to approve", (x, y, w, h), flush=True)
-            time.sleep(0.5)
-            picture(f"approve-{len(list(Path(sys.argv[2]).glob('approve-*')))}")
-            user32.SetCursorPos(x + w * 72 // 100, y + h * 76 // 100)
-            user32.mouse_event(2, 0, 0, 0, 0)
-            user32.mouse_event(4, 0, 0, 0, 0)
-            time.sleep(1)
-            return
+        if 300 < r.right - r.left < 600 and 110 < r.bottom - r.top < 300:
+            return True
+    return False
 
 
 def minimize(words: str) -> None:
@@ -130,7 +124,13 @@ DRIVE = [
         f'type "{str(DOCUMENTS / "drivon-sheet.ods")}"\n'.replace("\\", "\\\\") + "press return\n", 'done "Saved."\n'],
      lambda: "Milk" in sheet(DOCUMENTS / "drivon-sheet.ods")),
     ("start the calculator", ['open "Calculator"\n', 'type "12*3="\n', 'done "Done."\n'], lambda: shown("calculator")),
+    ("close the calculator", ['open "Calculator"\npress alt+f4\n', 'done "Closed."\n'],
+     lambda: not any(t == "Calculator" for _, t in windows())),
     ("bring back chrome", ['open "Chrome"\n', 'done "Done."\n'], lambda: shown("example domain")),
+    ("chat with sara", [
+        f'open "Chrome"\npress ctrl+l\ntype "{CHAT}"\npress return\n',
+        'type "Hello Sara, how are you?"\npress return\n', 'done "Sent."\n'],
+     lambda: shown("sent: Hello Sara, how are you?")),
 ]  # fmt: skip
 
 
@@ -168,10 +168,10 @@ def run(mode: str, tasks: list) -> list[str]:
                 time.sleep(0.3)
                 picture(f"{mode}-{n + 1}-asked")
                 press("enter")
-                start, ok = time.monotonic(), False
+                start, ok, asked = time.monotonic(), False, False
                 time.sleep(1.5)
                 while not ok and time.monotonic() - start < 25:
-                    approve()
+                    asked = asked or asks()
                     try:
                         ok = check()
                     except (OSError, KeyError, zipfile.BadZipFile):
@@ -179,7 +179,9 @@ def run(mode: str, tasks: list) -> list[str]:
                     time.sleep(0.1)
                 took = time.monotonic() - start
                 time.sleep(3)
-                ok = ok and check()
+                ok = ok and check() and not asked
+                if asked:
+                    print("    it asked for an approval", flush=True)
                 print(f"{'ok' if ok else 'FAILED'}: {mode}: {words} ({took:.1f} s)", flush=True)
                 print("   ", [f"{class_of(h)}: {t}" for h, t in windows()][:8], flush=True)
                 print("    keyboard:", keyboard()[:200], flush=True)

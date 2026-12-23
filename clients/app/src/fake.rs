@@ -179,6 +179,18 @@ impl Points for Hands {
     fn focus(&mut self) -> Option<Focus> {
         self.0.world().focus.clone()
     }
+    fn at(&mut self, x: f64, y: f64) -> Option<Focus> {
+        let world = self.0.world();
+        let hit = world.nodes.iter().find(|n| {
+            let [l, t, w, h] = n.rect.map(|v| v as f64);
+            x >= l && x < l + w && y >= t && y < t + h
+        })?;
+        Some(Focus {
+            role: hit.role.clone(),
+            title: hit.title.clone().unwrap_or_default(),
+            ..Focus::default()
+        })
+    }
 }
 
 impl Platform for Fake {

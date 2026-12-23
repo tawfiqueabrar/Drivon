@@ -75,6 +75,7 @@ fn bench(name: &str, port: u16, script: serde_json::Value, mode: Mode) -> Option
         eprintln!("skipped: set DRIVON_TEST_PYTHON to run the engine against the brain");
         return None;
     };
+    let script_asks = script["ask_first"] == true;
     let turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
     let dir = std::env::temp_dir().join(format!("drivon-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -102,6 +103,7 @@ fn bench(name: &str, port: u16, script: serde_json::Value, mode: Mode) -> Option
     pc.world().nodes = vec![
         node("button", "Save", &notes, [100, 100, 80, 30]),
         node("button", "Send message", &notes, [300, 100, 80, 30]),
+        node("button", "Delete all", &notes, [300, 200, 80, 30]),
         node("edit", "Search", &notes, [100, 200, 200, 30]),
     ];
     let overlay = Overlay::new(Scene::default(), || {});
@@ -114,7 +116,7 @@ fn bench(name: &str, port: u16, script: serde_json::Value, mode: Mode) -> Option
             mode,
             drive_consent: mode == Mode::Drive,
             bound: None,
-            confirmations: true,
+            confirmations: script_asks,
             drawings_visible: true,
             speak_live: false,
             memory: String::new(),
@@ -226,6 +228,8 @@ fn a_risky_step_waits_for_a_yes() {
     let script = serde_json::json!({
         "say": {"send it": ["click 340 115\ndone \"sent\"\n"]},
         "live": [],
+        "risk": 4,
+        "ask_first": true,
     });
     let Some(mut b) = bench("confirm", 18805, script, Mode::Background) else {
         return;
@@ -237,4 +241,27 @@ fn a_risky_step_waits_for_a_yes() {
     std::thread::sleep(Duration::from_millis(600));
     b.session.ask(Ask::Hit(Hit::Approve));
     b.until("pressed after the yes", |b| b.did("press at"));
+}
+
+#[test]
+fn what_the_user_asked_for_runs_at_once() {
+    // The checker calls everything a risk here: a send is not put to it.
+    let script = serde_json::json!({
+        "say": {
+            "send it": ["click 340 115\ndone \"sent\"\n"],
+            "tidy up": ["click 340 215\ndone \"tidy\"\n"],
+        },
+        "risk": 4,
+    });
+    let Some(mut b) = bench("trust", 18825, script, Mode::Background) else {
+        return;
+    };
+    b.pc.world().pressable.push([300.0, 100.0, 80.0, 30.0]);
+    b.session.ask(text("send it"));
+    b.until("sent", |b| b.did("press at 340,115") || b.did("press at 340,116"));
+    assert!(b.overlay.with(|s| s.buddy.confirm.is_none()));
+    // Nobody asked to delete.
+    b.until("finished", |b| b.log.iter().any(|l| l.contains("state: \"done\"")));
+    b.session.ask(text("tidy up"));
+    b.until("asked", |b| b.overlay.with(|s| s.buddy.confirm.is_some()));
 }
