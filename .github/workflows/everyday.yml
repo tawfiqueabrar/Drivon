@@ -48,6 +48,20 @@ jobs:
           $Link = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Excel.lnk")
           $Link.TargetPath = "C:\Program Files\LibreOffice\program\scalc.exe"
           $Link.Save()
+          # Past the welcome pages, as on a computer that is in use.
+          $Settings = "$env:APPDATA\LibreOffice\4\user"
+          New-Item -ItemType Directory -Force $Settings | Out-Null
+          $Office = "/org.openoffice.Office.Common/Misc"
+          $Version = (Get-Item "C:\Program Files\LibreOffice\program\soffice.exe").VersionInfo.ProductVersion -replace '^(\d+\.\d+).*', '$1'
+          @"
+          <?xml version="1.0" encoding="UTF-8"?>
+          <oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+          <item oor:path="$Office"><prop oor:name="FirstRun" oor:op="fuse"><value>false</value></prop></item>
+          <item oor:path="$Office"><prop oor:name="ShowTipOfTheDay" oor:op="fuse"><value>false</value></prop></item>
+          <item oor:path="/org.openoffice.Setup/Product"><prop oor:name="ooSetupLastVersion" oor:op="fuse"><value>$Version</value></prop></item>
+          </oor:items>
+          "@ | Set-Content -Encoding utf8 "$Settings\registrymodifications.xcu"
+          reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v HideFirstRunExperience /t REG_DWORD /d 1 /f
       - run: python clients/app/tests/everyday.py clients/windows/packaging/out/stage/DriVon.exe pictures
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()

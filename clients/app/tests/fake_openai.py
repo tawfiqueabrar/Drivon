@@ -42,14 +42,16 @@ def reply(body: dict) -> str:
     return SCRIPT.get("else", "")
 
 
-def judge(question: dict) -> dict:
-    """The safety checker's answer: every step is harmless and has worked."""
+def judge(question: dict, asked: str) -> dict:
+    """The safety checker's answer: every step is harmless and has worked, and
+    the task is over only when the script says so."""
     out = {"name": question["name"], "type": question["type"]}
     if question["type"] == "choice":
         return out | {"choice": question["choices"][0]["value"]}
     if question["type"] == "score":
         return out | {"score": 0}
-    return out | {"probability": 0.05 if question["name"] == "needs_replan" else 0.95}
+    no = question["name"] == "needs_replan" or "everything the task asks for" in asked
+    return out | {"probability": 0.05 if no else 0.95}
 
 
 async def live(ws):
@@ -108,7 +110,7 @@ async def http(reader, writer, ws_port):
     elif b"/decisions" in head.split(b"\r\n")[0]:
         questions = json.loads(sent)["questions"]
         log(judged=[q["name"] for q in questions])
-        out = json.dumps({"answers": [judge(q) for q in questions]}).encode()
+        out = json.dumps({"answers": [judge(q, sent.decode()) for q in questions]}).encode()
         kind = b"application/json"
     else:
         body = json.loads(sent)

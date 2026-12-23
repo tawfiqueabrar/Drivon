@@ -354,6 +354,11 @@ impl Platform for Pc {
             && self.frontmost().is_none_or(|f| f.binding != a.binding)
         {
             self.activate(a.binding);
+            // Keys that follow go to the window in front, so be sure of it.
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(1) && self.frontmost().is_none_or(|f| f.binding != a.binding) {
+                std::thread::sleep(Duration::from_millis(30));
+            }
         }
         if !front
             && let Some(a) = &app

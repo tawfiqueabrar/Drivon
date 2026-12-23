@@ -91,7 +91,7 @@ DRIVE = [
      ['open "Chrome"\n', 'press ctrl+t\ntype "example.com"\npress return\n', 'done "Done."\n'],
      lambda: shown("example domain")),
     ("save a note", [
-        'open "Notepad"\n', 'press ctrl+n\ntype "saved by drivon"\npress ctrl+s\n',
+        'open "Notepad"\n', 'type " saved by drivon"\npress ctrl+s\n',
         f'type "{str(DOCUMENTS / "drivon-note.txt")}"\n'.replace("\\", "\\\\") + "press return\n", 'done "Saved."\n'],
      lambda: (DOCUMENTS / "drivon-note.txt").exists()),
     ("fill in my spreadsheet", [
