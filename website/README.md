@@ -1,0 +1,27 @@
+# DriVon's website
+
+One page, plain HTML, CSS and JavaScript. Nothing to build or install.
+
+`config.js` holds the version and the download address. Change it when a new
+installer is out, and every button follows.
+
+To look at it on your PC, open `index.html` in a browser.
+
+## Put it online with Vercel
+
+1. Make sure the download address in `config.js` opens in a private browser
+   window without signing in. A private repository's releases do not.
+2. Sign in at https://vercel.com with GitHub, choose **Add New**, **Project**,
+   and import `drivon`.
+3. Set **Root Directory** to `website` and **Framework Preset** to **Other**.
+   Leave the build command empty.
+4. Choose **Deploy**. The site gets an address ending in `.vercel.app`.
+
+Vercel then updates the site at every push to `main`. A domain of your own goes
+in the project's **Settings**, **Domains**.
+
+For a picture when the link is shared, change `assets/share.png` in
+`index.html` to its full address, such as `https://your-site/assets/share.png`.
+
+The typeface is [Onest](https://github.com/googlefonts/onest), under the
+licence in `assets/onest-LICENSE.txt`.
