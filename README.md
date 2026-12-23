@@ -1,24 +1,50 @@
-<img src="clients/app/icon.svg" width="88" alt="">
+<p align="center"><img src="clients/app/icon.svg" width="96" alt=""></p>
+<h1 align="center">DriVon</h1>
+<p align="center"><b>Talk to your Windows PC, and it does the work while you are still talking.</b></p>
 
-# DriVon
+<p align="center">
+  <a href="https://github.com/tawfiqueabrar/Drivon/releases/latest"><img src="https://img.shields.io/github/v/release/tawfiqueabrar/Drivon?label=release&color=2F4DF5" alt="Latest release"></a>
+  <a href="https://github.com/tawfiqueabrar/Drivon/actions/workflows/windows.yml"><img src="https://github.com/tawfiqueabrar/Drivon/actions/workflows/windows.yml/badge.svg" alt="Windows tests"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20and%2011-2F4DF5" alt="Windows 10 and 11">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2F4DF5" alt="License: MIT"></a>
+</p>
 
-Talk to your Windows PC, and it does the work. DriVon sees your screen,
-listens while you speak, and clicks and types for you. In Live it starts
-acting before you finish the sentence.
+<p align="center">
+  <a href="https://github.com/tawfiqueabrar/Drivon/releases/latest/download/DriVon-Windows-x64.msi"><img src="https://img.shields.io/badge/Download-DriVon%20for%20Windows-2F4DF5?style=for-the-badge" alt="Download DriVon for Windows"></a>
+</p>
 
-DriVon is the Windows version of
-[Freefall](https://github.com/walidboulanouar/freefall), the open-source Mac
-app. It uses Freefall's brain and Windows backends, with a new Windows app
-around them.
+DriVon sees your screen, listens while you speak, and clicks and types for you.
+Say "open Excel and make a list with milk and bread", and in Live it starts
+before you finish the sentence. It is free and open source. You bring a key for
+the model you like; Google's Gemini has a free tier.
 
 ![DriVon typed this table into LibreOffice Calc on Windows and saved it](docs/images/spreadsheet.png)
+
+## What it does
+
+- **Acts while you talk.** Live listens all the time and works during your
+  sentence. Or hold a shortcut, or type.
+- **Works in your apps.** It opens and closes apps, types, clicks, fills in
+  tables, saves files and sends chats.
+- **Does not ask back.** What you tell it to do is approved. See
+  [when it asks](#when-it-asks).
+- **Your choice of model.** Gemini, OpenAI, Anthropic, OpenRouter, DeepSeek, a
+  model on your own PC, or your ChatGPT plan.
+- **Always yours to stop.** Press Esc twice, or touch the mouse in Drive.
+- **Private by design.** Keys stay in Windows, nothing is sent before you
+  agree, and nothing goes to the makers of DriVon.
+
+## Contents
 
 - [Install](#install)
 - [Use it](#use-it)
 - [Options](#options)
 - [Models and keys](#models-and-keys)
+- [What leaves your PC](#what-leaves-your-pc)
 - [If something goes wrong](#if-something-goes-wrong)
+- [How it works](#how-it-works)
 - [Build it](#build-it)
+- [Help and contributing](#help-and-contributing)
 
 ## Install
 
@@ -27,10 +53,11 @@ for talking to it, and a key for one model. A
 [Gemini key](https://aistudio.google.com/apikey) has a free tier and runs
 everything, Live included.
 
-1. Download `DriVon-<version>-x64.msi` from
-   [Releases](https://github.com/tawfiqueabrar/Drivon/releases) and open it.
-   To check the download, compare `Get-FileHash DriVon-*.msi` with
-   `SHA256SUMS.txt` on the same page.
+1. Download
+   [DriVon-Windows-x64.msi](https://github.com/tawfiqueabrar/Drivon/releases/latest/download/DriVon-Windows-x64.msi)
+   and open it. To check the download first, compare
+   `Get-FileHash DriVon-Windows-x64.msi` with `SHA256SUMS.txt` on the
+   [release page](https://github.com/tawfiqueabrar/Drivon/releases/latest).
 2. The installer is not code-signed yet, so Windows may say it protected your
    PC. Choose **More info**, then **Run anyway**.
 3. DriVon opens its setup, four short steps:
@@ -127,9 +154,18 @@ took and how long it needed.
 Hold to talk needs a Gemini or an OpenAI key as well, to turn your voice into
 text: there is no speech model built in for Windows.
 
-Keys stay in Windows Credential Manager. While you use it, DriVon sends your
-screen, your voice and the text of the app you use to the company whose model
-you picked, after you agree once. [SECURITY.md](SECURITY.md) has the details.
+## What leaves your PC
+
+| What | When | Who gets it |
+| --- | --- | --- |
+| Pictures of your screen and the text of the app you use | while a task or Live runs | the company whose model you picked |
+| Your voice | while you hold the shortcut, or while Live is on | the company that turns it into text, or the Live model's company |
+| Your keys | with each request | only the company each key belongs to |
+
+DriVon names these companies and waits for your yes before anything is sent.
+Keys are kept in Windows Credential Manager. Private mode, in Settings, Safety,
+limits DriVon to one app. With the Local model, tasks you type stay on your PC.
+[SECURITY.md](SECURITY.md) has the details and the limits.
 
 ## If something goes wrong
 
@@ -144,12 +180,20 @@ you picked, after you agree once. [SECURITY.md](SECURITY.md) has the details.
 
 ## How it works
 
+```mermaid
+flowchart LR
+    Y[You: voice or text] --> B
+    S[Screen and app text] --> B
+    B[Brain<br/>plans one step at a time] <--> M[The model you picked]
+    B --> G{Safety check}
+    G -->|each step, as it is written| A[DriVon acts<br/>mouse, keyboard, apps]
+    A -->|fresh picture| S
+    Y -.->|Esc twice| A
 ```
- DriVon.exe (Rust)                         the brain (Python, bundled)
- tray icon, windows, companion   <----->   plans, checks risk, talks to
- screen capture, UI Automation   loopback  the model you picked, runs Live
- mouse, keyboard, mic, speakers  WebSocket
-```
+
+`DriVon.exe` (Rust) has the windows, the companion, screen capture, sound and
+input. The brain (Python, inside the installer) plans, checks and talks to the
+model. The two speak over a connection that stays on your PC.
 
 | Folder | Holds |
 | --- | --- |
@@ -187,6 +231,18 @@ app on a real desktop, with a scripted model and a recorded voice
 Notepad and a chat page (`clients/app/tests/everyday.py`).
 Pushing a tag such as `v0.3.0` puts the installer on the Releases page.
 
-## Licence
+## Help and contributing
 
-MIT. Copyright (c) 2026 Freefall contributors. See [LICENSE](LICENSE).
+Questions, bugs and ideas are welcome as
+[issues](https://github.com/tawfiqueabrar/Drivon/issues). For a change, open a pull request with a
+test that shows it. Report a security problem privately, as
+[SECURITY.md](SECURITY.md) says, and never post a key or a log with private
+text.
+
+## Licence and thanks
+
+MIT, see [LICENSE](LICENSE). Copyright (c) 2026 Freefall contributors.
+
+DriVon is built on [Freefall](https://github.com/walidboulanouar/freefall), the
+open-source screen and voice agent. It uses Freefall's brain and Windows
+backends, with its own Windows app, look and setup.
