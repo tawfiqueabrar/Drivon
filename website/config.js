@@ -7,5 +7,5 @@ window.DRIVON = {
   // The SHA256SUMS.txt next to the installer. "" hides the link.
   checksums: "https://github.com/tawfiqueabrar/drivon/releases/download/preview/SHA256SUMS.txt",
   // DriVon's public source code, such as "https://github.com/tawfiqueabrar/drivon". "" hides the link.
-  source: "",
+  source: "https://github.com/tawfiqueabrar/Drivon",
 };
