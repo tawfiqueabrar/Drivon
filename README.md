@@ -12,7 +12,7 @@
   <a href="https://github.com/tawfiqueabrar/Drivon/releases/latest/download/DriVon-Windows-x64.msi"><img src="https://img.shields.io/badge/Download-DriVon%20for%20Windows-2F4DF5?style=for-the-badge" alt="Download DriVon for Windows"></a>
 </p>
 
-<p align="center"><a href="https://drivon-gamma.vercel.app">Website</a></p>
+<p align="center"><a href="https://getdrivon.vercel.app">Website</a></p>
 
 DriVon sees your screen, listens while you speak, and clicks and types for you.
 Say "open Excel and make a list with milk and bread", and in Live it starts
