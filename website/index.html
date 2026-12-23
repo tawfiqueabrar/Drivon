@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DriVon for Windows</title>
+<meta name="description" content="Talk to your Windows PC and DriVon does the work: it opens apps, clicks and types while you are still speaking. Free for Windows 10 and 11.">
+<meta name="theme-color" content="#2f4df5">
+<meta property="og:title" content="DriVon for Windows">
+<meta property="og:description" content="Your PC starts working while you're still talking. Free for Windows 10 and 11.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://drivon-gamma.vercel.app/assets/share.png">
+<meta property="og:url" content="https://drivon-gamma.vercel.app/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://drivon-gamma.vercel.app/">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/onest.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="arrow" viewBox="-1 -1 27 27">
+    <path d="M1.500 1.500 9.500 23l3-10.500L23 9.500z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M1.500 1.500 9.500 23l3-10.500z" fill="#2f4df5"/><path d="M1.500 1.500l11 11L23 9.500z" fill="#c8f03c"/>
+  </symbol>
+</svg>
+
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="#main" translate="no"><img src="assets/icon.svg" width="36" height="36" alt="">DriVon</a>
+    <nav aria-label="Sections">
+      <a href="#ask">What to say</a><a href="#modes">How it works</a><a href="#models">Models</a><a href="#privacy">Privacy</a><a href="#install">Install</a><a href="#questions">Questions</a>
+    </nav>
+    <a class="btn mini" data-download href="#install">Download</a>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero">
+  <div class="wrap lead">
+    <div class="copy">
+      <h1>Your PC starts working while you’re still talking</h1>
+      <p>DriVon listens, sees your screen, and opens, clicks and types for you. Say what you want in your own words.</p>
+      <div class="go"><a class="btn" data-download href="#install">Download for Windows</a><a class="more" href="#ask">See what you can say</a></div>
+      <p class="meta">Free. Windows&nbsp;10 and&nbsp;11, 64-bit. Version <span data-version>0.3.0</span>, <span data-size>32&nbsp;MB</span>.</p>
+      <p class="meta elsewhere" hidden>DriVon runs on Windows. Open this page on your PC to install it.</p>
+    </div>
+
+    <figure class="demo" aria-label="An example. You say: Open Notepad and write milk, eggs and bread. DriVon opens Notepad and types each word before the sentence ends.">
+      <svg class="giant" viewBox="0 0 25 25" aria-hidden="true"><path d="M1.500 1.500 9.500 23l3-10.500z" fill="#1b30c4"/><path d="M1.500 1.500l11 11L23 9.500z" fill="#c8f03c"/></svg>
+      <div class="notepad" aria-hidden="true">
+        <div class="bar">Untitled - Notepad<i></i></div>
+        <div class="page"><span id="typed">milk, eggs, bread</span><b></b></div>
+      </div>
+      <div class="buddy" aria-hidden="true"><svg><use href="#arrow"/></svg><span id="label">Done</span></div>
+    </figure>
+
+    <div class="track">
+      <div class="who">You say</div>
+      <div class="lane" id="words" aria-hidden="true"><span>Open</span><span>Notepad</span><span>and</span><span>write</span><span>milk,</span><span>eggs</span><span>and</span><span>bread</span></div>
+      <div class="who">DriVon</div>
+      <div class="lane" id="acts" aria-hidden="true"><span>open</span><span>type</span><span>type</span><span>type</span></div>
+      <div class="headbox" aria-hidden="true"><div class="head" id="head"></div></div>
+      <button class="pause" id="pause" type="button" hidden>Pause the example</button>
+    </div>
+  </div>
+</section>
+
+<section id="ask" class="wrap">
+  <h2>Say it the way you’d say it to a person</h2>
+  <div class="try">
+    <div class="says" role="group" aria-label="Examples. Choose one to see what DriVon does.">
+      <button type="button" aria-pressed="true" data-scene="chrome"><b>“Open Chrome.”</b><span>Starts the app, or brings it back if it is already open.</span></button>
+      <button type="button" aria-pressed="false" data-scene="note"><b>“Open Notepad and write hello.”</b><span>Two steps, one sentence. It waits for the window, then types.</span></button>
+      <button type="button" aria-pressed="false" data-scene="web"><b>“Go to example.com.”</b><span>Opens the page in your browser.</span></button>
+      <button type="button" aria-pressed="false" data-scene="files"><b>“Show my downloads.”</b><span>Opens the folder in File Explorer.</span></button>
+      <button type="button" aria-pressed="false" data-scene="sheet"><b>“Fill in my spreadsheet: milk 2, bread 3.”</b><span>Types the table, cell by cell.</span></button>
+    </div>
+    <figure class="stage" id="stage" data-now="chrome">
+      <div class="desk" aria-hidden="true">
+        <div class="win" data-for="chrome"><div class="tabs"><u>New tab</u><i></i></div><div class="url"><em>Search or type a web address</em></div><div class="blank"><div class="find"></div><div class="dots"><i></i><i></i><i></i><i></i></div></div></div>
+        <div class="win" data-for="note"><div class="bar">Untitled - Notepad<i></i></div><div class="page"><span class="type">hello</span></div></div>
+        <div class="win" data-for="web"><div class="tabs"><u>Example Domain</u><i></i></div><div class="url"><span class="type">example.com</span></div><div class="site"><b>Example Domain</b><p>This domain is for use in documentation examples.</p></div></div>
+        <div class="win" data-for="files"><div class="bar">Downloads<i></i></div><div class="folder"><div><b>Downloads</b><span>Documents</span><span>Pictures</span><span>Music</span></div><ul><li>Invoice.pdf</li><li>Trip photos</li><li>Notes.txt</li><li>Timetable.xlsx</li></ul></div></div>
+        <div class="win" data-for="sheet"><div class="bar">Shopping<i></i></div><div class="cells"><s></s><s>A</s><s>B</s><s>C</s><s>1</s><q>milk</q><q>2</q><q></q><s>2</s><q>bread</q><q>3</q><q></q><s>3</s><q></q><q></q><q></q><s>4</s><q></q><q></q><q></q></div></div>
+        <div class="buddy small" aria-hidden="true"><svg><use href="#arrow"/></svg><span>Done</span></div>
+        <div class="dock"><img src="assets/icon.svg" width="26" height="26" alt=""></div>
+      </div>
+      <figcaption>A drawing of what happens on your screen.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="modes" class="night">
+  <div class="wrap split">
+    <div>
+      <h2>It waits next to the clock until you call it</h2>
+      <ul class="keys">
+        <li><span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>L</kbd></span><p><b>Live, on or off.</b> It listens all the time and acts while you talk.</p></li>
+        <li><span><kbd>Ctrl</kbd><kbd>Space</kbd></span><p><b>One task.</b> Hold, say it, let go.</p></li>
+        <li><span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></span><p><b>Type instead.</b> Opens DriVon with the cursor ready.</p></li>
+        <li class="stop"><span><kbd>Esc</kbd><kbd>Esc</kbd></span><p><b>Stop everything.</b> Works in every mode.</p></li>
+      </ul>
+    </div>
+    <img class="panel" src="assets/panel-live.webp" width="768" height="658" loading="lazy" alt="The DriVon window with Live on: it shows the words it hears, and a switch between Dry-run, Background and Drive.">
+  </div>
+  <div class="wrap">
+    <h3 class="far">You decide how far it goes</h3>
+    <ul class="modes">
+      <li><div class="mini-desk" aria-hidden="true"><div class="w a"><i></i><i></i><i></i></div><div class="w b"><i></i><i></i></div><svg class="yours" viewBox="0 0 14 21"><path d="M1 1v16l4-4 2.500 6 3-1.200-2.500-5.800H13z" fill="#fff" stroke="#10142b" stroke-width="1.300" stroke-linejoin="round"/></svg><svg class="its"><use href="#arrow"/></svg></div>
+        <h4>Background</h4><p>DriVon works inside one window while you keep using your mouse and keyboard in another. Some apps ignore it.</p></li>
+      <li><div class="mini-desk" aria-hidden="true"><div class="w c"><i></i><i></i><i></i><u></u></div><svg class="its on"><use href="#arrow"/></svg></div>
+        <h4>Drive</h4><p>DriVon uses the real mouse and keyboard, so it works in every app. Touch either one to take over.</p></li>
+      <li><div class="mini-desk" aria-hidden="true"><div class="w c plan"><i></i><i></i><i></i><u></u></div><ol><li>Click the box</li><li>Type hello</li></ol></div>
+        <h4>Dry-run</h4><p>DriVon only shows the steps it would take. Nothing is clicked or typed. Good for a first look.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section id="models" class="wrap">
+  <h2>Bring your own model</h2>
+  <p class="big">DriVon is free and has no account of its own. The thinking is done by the model you pick, with your own key. That company may charge you for use.</p>
+  <div class="models">
+    <div class="voice">
+      <h3>Talk, type and Live</h3>
+      <p class="names">Gemini<br>OpenAI</p>
+      <p>One key does everything. Gemini has a free tier, so it is the easiest start.</p>
+      <a href="https://aistudio.google.com/apikey">Get a Gemini key</a>
+    </div>
+    <div>
+      <h3>Typed tasks</h3>
+      <p class="names">Anthropic, OpenRouter, DeepSeek, Ollama on your PC, or a ChatGPT plan</p>
+      <p>Ollama needs no key. The ChatGPT plan works through the Codex CLI. To speak with any of these, add a Gemini or OpenAI key too.</p>
+    </div>
+  </div>
+</section>
+
+<section id="privacy" class="soft">
+  <div class="wrap">
+    <h2>What leaves your PC, and what doesn’t</h2>
+    <div class="flow">
+      <div class="pc"><h3>Stays on your PC</h3>
+        <ul><li><b>Your keys,</b> in Windows Credential Manager</li><li><b>Your task history,</b> as plain files in your user folder</li><li><b>What you type in password fields,</b> which DriVon never reads</li></ul></div>
+      <div class="sent"><h3>Sent while you use it</h3><ul><li>Your screen</li><li>Your voice</li><li>Text of the app you’re using</li></ul>
+        <svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12h262V0l38 20-38 20V28H0z" fill="#2f4df5"/></svg></div>
+      <div class="them"><h3>The company you pick</h3><p>Google, OpenAI or another. The setup names each one, and nothing is sent before you agree.</p>
+        <p class="none"><b>To DriVon’s makers: nothing.</b> There is no DriVon server.</p></div>
+    </div>
+    <p class="note">DriVon tries to black out password fields in the pictures it sends, but an app can hide a field from Windows, so keep secrets off the screen while it works. With Ollama, typed tasks keep your screen on your PC.</p>
+  </div>
+</section>
+
+<section id="install" class="wrap">
+  <h2>Install it in a few minutes</h2>
+  <ol class="steps">
+    <li>
+      <div><h3>Download and open the installer</h3>
+      <p>You need Windows&nbsp;11, or Windows&nbsp;10 version 2004 or later, 64-bit.</p>
+      <a class="btn blue" data-download href="#install">Download DriVon <span data-version>0.3.0</span></a>
+      <p class="small"><a data-checksums href="#install" hidden>Check the file’s SHA-256</a></p>
+      <noscript><p>Turn on JavaScript to get the download link.</p></noscript></div>
+      <dl class="spec"><div><dt>File</dt><dd>Windows installer (.msi)</dd></div><div><dt>Size</dt><dd data-size>32&nbsp;MB</dd></div><div><dt>Version</dt><dd data-version>0.3.0</dd></div><div><dt>Price</dt><dd>Free</dd></div></dl>
+    </li>
+    <li>
+      <div><h3>Get past the Windows warning</h3>
+      <p>DriVon is not code-signed yet, so Windows may stop it the first time. Choose <b>More&nbsp;info</b>, then <b>Run&nbsp;anyway</b>. Do this only for a file you downloaded from here.</p></div>
+      <div class="warn" role="img" aria-label="A drawing of the Windows warning, with More info and Run anyway marked.">
+        <b>Windows protected your PC</b>
+        <span>Microsoft Defender SmartScreen prevented an unrecognized app from starting.</span>
+        <u>More info</u><em>Run anyway</em>
+      </div>
+    </li>
+    <li>
+      <div><h3>Follow the four setup steps</h3>
+      <p>Pick a model and paste its key, choose how far DriVon may go, check your shortcuts and language, then say your first task.</p></div>
+      <img src="assets/setup.webp" width="1520" height="1400" loading="lazy" alt="DriVon’s setup, on the first step: Pick your model, with Gemini chosen.">
+    </li>
+  </ol>
+</section>
+
+<section class="wrap faq" id="questions">
+  <h2>Questions</h2>
+  <div>
+    <details><summary>Is it really free?</summary><p>Yes. DriVon costs nothing and has no paid plan. The model you connect may cost money; Gemini has a free tier, and Ollama runs on your own PC.</p></details>
+    <details><summary>Will it take over my mouse?</summary><p>Not in Background, where it works inside app windows. In Drive it uses the real mouse, and stops for you as soon as you touch it.</p></details>
+    <details><summary>Will it ask before it does something?</summary><p>DriVon does what you tell it without asking. It asks only before it pays, deletes or uses a password that you did not ask for.</p></details>
+    <details><summary>How do I stop it?</summary><p>Press Esc twice. That ends the task and Live, in every mode.</p></details>
+    <details><summary>Which languages does it understand?</summary><p>Live understands any language its model does. For hold to talk, you choose your language in the setup.</p></details>
+    <details><summary>Is it finished?</summary><p>No. Version <span data-version>0.3.0</span> is an early version, and it can misread a screen or miss a click. Try it first on things you can undo.</p></details>
+    <details><summary>How do I remove it?</summary><p>Open Windows Settings, Apps, Installed apps, find DriVon and choose Uninstall.</p></details>
+    <details><summary>Is there a Mac version?</summary><p>DriVon is only for Windows. It is based on <a href="https://github.com/walidboulanouar/freefall">Freefall</a>, an open-source app for the Mac.</p></details>
+  </div>
+</section>
+
+</main>
+
+<footer class="end">
+  <div class="wrap">
+    <h2>Try one sentence</h2>
+    <a class="btn" data-download href="#install">Download for Windows</a>
+    <p class="meta elsewhere" hidden>DriVon runs on Windows. Open this page on your PC to install it.</p>
+    <p class="fine"><span>DriVon, made by Rafi. Based on <a href="https://github.com/walidboulanouar/freefall">Freefall</a>, with thanks to its contributors.</span>
+    <span><a href="LICENSE.txt">MIT licence</a><a data-source href="#install" hidden>Source code</a></span></p>
+  </div>
+</footer>
+
+<script src="config.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
