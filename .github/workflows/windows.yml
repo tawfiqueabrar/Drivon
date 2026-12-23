@@ -160,5 +160,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          # One name that stays, for links to the latest installer.
+          cp DriVon-*.msi DriVon-Windows-x64.msi
           sha256sum DriVon-*.msi | tee SHA256SUMS.txt
-          gh release create "$TAG" DriVon-*.msi SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --title "DriVon $TAG" --generate-notes
+          gh release create "$TAG" DriVon-*.msi SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --title "DriVon $TAG" \
+            --notes "Download DriVon-Windows-x64.msi and open it. The README has the install steps and what each option does."
