@@ -22,6 +22,15 @@ def log(**event):
     print(json.dumps(event), flush=True)
 
 
+def seen(body: dict) -> str:
+    """The words of the last message, without its picture."""
+    last = (body.get("input") or [{}])[-1]
+    parts = last.get("content") if isinstance(last, dict) else last
+    if isinstance(parts, str):
+        return parts
+    return "\n".join(p.get("text", "") for p in parts or [] if isinstance(p, dict))
+
+
 def reply(body: dict) -> str:
     text = json.dumps(body.get("input"))
     for words, answers in SCRIPT.get("say", {}).items():
@@ -88,7 +97,7 @@ async def http(reader, writer, ws_port):
     else:
         body = json.loads(sent)
         text = reply(body)
-        log(asked=str(body.get("model")), said=text)
+        log(asked=str(body.get("model")), said=text, **({"seen": seen(body)} if SCRIPT.get("log_seen") else {}))
         kind = b"text/event-stream"
         out = b"".join(
             b"data: " + json.dumps(event).encode() + b"\n\n"

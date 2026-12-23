@@ -31,7 +31,7 @@ user32.EnumWindows.argtypes = [EACH, wintypes.LPARAM]
 user32.EnumChildWindows.argtypes = [wintypes.HWND, EACH, wintypes.LPARAM]
 HERE = Path(__file__).resolve().parent
 EXE, PICTURES = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
-KEYS = {"ctrl": 0x11, "alt": 0x12, "enter": 0x0D, "l": 0x4C, "esc": 0x1B}
+KEYS = {"ctrl": 0x11, "alt": 0x12, "enter": 0x0D, "l": 0x4C, "esc": 0x1B, "shift": 0x10, "space": 0x20}
 
 
 class Credential(ctypes.Structure):
@@ -215,4 +215,5 @@ def main() -> None:
     print("desktop check: PASS")
 
 
-main()
+if __name__ == "__main__":
+    main()

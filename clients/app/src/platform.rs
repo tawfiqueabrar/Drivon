@@ -155,7 +155,13 @@ pub fn app_score(name: &str, asked: &str) -> u32 {
     let clean = |s: &str| {
         let s = s.to_lowercase();
         let s = s.strip_suffix(".exe").unwrap_or(&s).trim();
-        s.strip_suffix(" app").unwrap_or(s).to_string()
+        let s = s.strip_suffix(" app").or(s.strip_suffix(" browser")).unwrap_or(s);
+        // The Start menu says "Excel", people say "Microsoft Excel".
+        s.strip_prefix("microsoft ")
+            .or(s.strip_prefix("ms "))
+            .unwrap_or(s)
+            .trim()
+            .to_string()
     };
     let (n, mut a) = (clean(name), clean(asked));
     // Names people use for what Windows calls something else.
@@ -163,9 +169,10 @@ pub fn app_score(name: &str, asked: &str) -> u32 {
         ("vs code", "visual studio code"),
         ("vscode", "visual studio code"),
         ("chrome", "google chrome"),
-        ("edge", "microsoft edge"),
         ("explorer", "file explorer"),
         ("finder", "file explorer"),
+        ("file manager", "file explorer"),
+        ("calc", "calculator"),
         ("system settings", "settings"),
         ("system preferences", "settings"),
         ("textedit", "notepad"),
@@ -175,7 +182,7 @@ pub fn app_score(name: &str, asked: &str) -> u32 {
         if a == said && n == real {
             return 95;
         }
-        if a == said && !["chrome", "edge"].contains(&said) {
+        if a == said && said != "chrome" {
             a = real.into();
         }
     }
@@ -184,6 +191,10 @@ pub fn app_score(name: &str, asked: &str) -> u32 {
     }
     if n == a {
         return 100;
+    }
+    // Heard as two words: "power point", "one note".
+    if n.replace(' ', "") == a.replace(' ', "") {
+        return 98;
     }
     // Uninstallers and help pages sit next to the apps in the Start menu.
     if ["uninstall", "help", "readme", "manual", "website", "documentation"]
@@ -248,5 +259,11 @@ mod tests {
         assert_eq!(app_score("Uninstall Zoom", "zoom"), 0);
         assert_eq!(app_score("Paint", "word"), 0);
         assert!(app_score("Word", "word") > app_score("WordPad", "word"));
+        assert_eq!(app_score("Excel", "Microsoft Excel"), 100);
+        assert_eq!(app_score("EXCEL.EXE", "ms excel"), 100);
+        assert_eq!(app_score("Microsoft Excel", "excel"), 100);
+        assert_eq!(app_score("Microsoft Edge", "Edge browser"), 100);
+        assert_eq!(app_score("PowerPoint", "Microsoft Power Point"), 98);
+        assert!(app_score("Google Chrome", "chrome browser") > 90);
     }
 }

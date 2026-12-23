@@ -1,0 +1,164 @@
+"""Everyday tasks on a real Windows desktop: open an app, go to a page, fill
+in a spreadsheet, save a file, in Background and in Drive.
+
+    python everyday.py <DriVon.exe> <folder for the pictures>
+
+The model is scripted (fake_openai.py), so this checks DriVon's half: that
+what a model asks for happens, and that the user can see it. Every task runs,
+then the failed ones are listed. The Start menu needs an entry "Excel"; on a
+machine without Office, a shortcut to another spreadsheet stands in.
+"""
+
+import ctypes
+import json
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from ctypes import wintypes
+from pathlib import Path
+
+from desktop import EACH, HERE, App, class_of, notepad, picture, press, save_key, user32, write
+
+user32.WindowFromPoint.argtypes = [wintypes.POINT]
+user32.WindowFromPoint.restype = wintypes.HWND
+user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+user32.GetAncestor.restype = wintypes.HWND
+user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+DOCUMENTS = Path.home() / "Documents"
+
+
+def windows() -> list[tuple[int, str]]:
+    out = []
+
+    def each(h, _):
+        if user32.IsWindowVisible(h):
+            title = ctypes.create_unicode_buffer(300)
+            user32.GetWindowTextW(h, title, 300)
+            if title.value:
+                out.append((h, title.value))
+        return True
+
+    user32.EnumWindows(EACH(each), 0)
+    return out
+
+
+def shown(words: str) -> bool:
+    """A window with these words in its title can be seen: nothing covers it
+    at most of nine points."""
+    for h, title in windows():
+        if words.lower() not in title.lower() or user32.IsIconic(h):
+            continue
+        r = wintypes.RECT()
+        user32.GetWindowRect(h, ctypes.byref(r))
+        hits = 0
+        for i in (1, 2, 3):
+            for j in (1, 2, 3):
+                at = wintypes.POINT(r.left + (r.right - r.left) * i // 4, r.top + (r.bottom - r.top) * j // 4)
+                hits += user32.GetAncestor(user32.WindowFromPoint(at), 2) == h
+        if hits >= 6:
+            return True
+    return False
+
+
+def minimize(words: str) -> None:
+    for h, title in windows():
+        if words.lower() in title.lower():
+            user32.ShowWindow(h, 6)
+
+
+def sheet(path: Path) -> str:
+    return zipfile.ZipFile(path).read("content.xml").decode() if path.exists() else ""
+
+
+# What the user asks, what the model answers turn by turn, what must be true.
+BACKGROUND = [
+    ("please start chrome", ['open "Chrome"\n', 'done "Chrome is open."\n'], lambda: shown("chrome")),
+    ("start notepad and jot hello", ['open "Notepad"\ntype "hello"\n', 'done "Done."\n'],
+     lambda: "hello" in notepad() and shown("notepad")),
+    ("bring back chrome", ['open "Google Chrome"\n', 'done "Done."\n'], lambda: shown("chrome")),
+    ("visit the example page", ['open "https://example.com"\n', 'done "Done."\n'], lambda: shown("example domain")),
+    ("fill in my spreadsheet",
+     ['open "Microsoft Excel"\n', 'type "Item\\tPrice\\nMilk\\t2\\n"\n', 'done "Done."\n'], lambda: shown("calc")),
+    ("show my downloads", ['open "Downloads"\n', 'done "Done."\n'], lambda: shown("downloads")),
+    ("start the calculator", ['open "Calculator"\n', 'type "12*3="\n', 'done "Done."\n'], lambda: shown("calculator")),
+    ("start microsoft word", ['open "Microsoft Word"\n', 'say "Word is not installed."\n'], lambda: True),
+]  # fmt: skip
+DRIVE = [
+    ("please start chrome", ['open "Chrome"\n', 'done "Chrome is open."\n'], lambda: shown("chrome")),
+    ("look up the example page",
+     ['open "Chrome"\n', 'press ctrl+t\ntype "example.com"\npress return\n', 'done "Done."\n'],
+     lambda: shown("example domain")),
+    ("save a note", [
+        'open "Notepad"\n', 'press ctrl+n\ntype "saved by drivon"\npress ctrl+s\n',
+        f'type "{str(DOCUMENTS / "drivon-note.txt")}"\n'.replace("\\", "\\\\") + "press return\n", 'done "Saved."\n'],
+     lambda: (DOCUMENTS / "drivon-note.txt").exists()),
+    ("fill in my spreadsheet", [
+        'open "MS Excel"\n', 'type "Item\\tPrice\\nMilk\\t2\\nBread\\t3\\n"\npress ctrl+s\n',
+        f'type "{str(DOCUMENTS / "drivon-sheet.ods")}"\n'.replace("\\", "\\\\") + "press return\n", 'done "Saved."\n'],
+     lambda: "Milk" in sheet(DOCUMENTS / "drivon-sheet.ods")),
+    ("start the calculator", ['open "Calculator"\n', 'type "12*3="\n', 'done "Done."\n'], lambda: shown("calculator")),
+    ("bring back chrome", ['open "Chrome"\n', 'done "Done."\n'], lambda: shown("example domain")),
+]  # fmt: skip
+
+
+def run(mode: str, tasks: list) -> list[str]:
+    work = Path(tempfile.mkdtemp(prefix="drivon-model-"))
+    script = {"log_seen": True, "say": {words: answers for words, answers, _ in tasks}}
+    (work / "script.json").write_text(json.dumps(script), encoding="utf-8")
+    model = subprocess.Popen(
+        [sys.executable, HERE / "fake_openai.py", work / "script.json"], stdout=subprocess.PIPE, text=True
+    )
+    port = int(model.stdout.readline())
+    settings = {"onboarded": True, "mode": mode, "drive_consent": True, "provider": "OpenAI", "consent": ["OpenAI"]}
+    failed = []
+    try:
+        with App(settings, FREEFALL_OPENAI_BASE_URL=f"http://127.0.0.1:{port}/v1") as app:
+            start = time.monotonic()
+            while "listening on" not in app.log("brain.log") and time.monotonic() - start < 60:
+                time.sleep(0.2)
+            time.sleep(3)
+            for n, (words, _, check) in enumerate(tasks):
+                if words == "bring back chrome":
+                    minimize("example domain" if mode == "drive" else "nothing")
+                    time.sleep(1)
+                press("ctrl", "shift", "space")
+                time.sleep(1.2)
+                write(words)
+                time.sleep(0.3)
+                press("enter")
+                start, ok = time.monotonic(), False
+                time.sleep(1.5)
+                while not ok and time.monotonic() - start < 25:
+                    try:
+                        ok = check()
+                    except (OSError, KeyError, zipfile.BadZipFile):
+                        ok = False
+                    time.sleep(0.1)
+                took = time.monotonic() - start
+                time.sleep(3)
+                ok = ok and check()
+                print(f"{'ok' if ok else 'FAILED'}: {mode}: {words} ({took:.1f} s)", flush=True)
+                print("   ", [f"{class_of(h)}: {t}" for h, t in windows()][:8], flush=True)
+                picture(f"{mode}-{n + 1}")
+                if not ok:
+                    failed.append(f"{mode}: {words}")
+    finally:
+        model.kill()
+        print(model.stdout.read(), flush=True)
+    return failed
+
+
+def main() -> None:
+    Path(sys.argv[2]).mkdir(parents=True, exist_ok=True)
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    save_key("OPENAI_API_KEY", b"sk-not-a-real-key")
+    failed = run("background", BACKGROUND) + run("drive", DRIVE)
+    if failed:
+        raise SystemExit("everyday check: " + "; ".join(failed))
+    print("everyday check: PASS")
+
+
+if __name__ == "__main__":
+    main()

@@ -109,6 +109,11 @@ BACKGROUND_OPENED = (
     "may still show another app in front: that is expected. Keys and typing now go to it. Do not open it "
     "again to bring it forward; carry on with the task, or write done if opening it was the task."
 )
+# The Windows client raises what it opens without giving it the keyboard.
+WINDOWS_BACKGROUND_OPENED = (
+    "{line} ran. The app is in view, or will be as soon as it has started, and keys and typing now go to it. "
+    "Do not open it again; carry on with the task, or write done if opening it was the task."
+)
 
 # Roles that keep keyboard focus once clicked or pressed (Return there
 # submits the field's form or does nothing; it presses no button).
@@ -1518,7 +1523,9 @@ class Brain:
                 # screenshot still shows the old app in front. Without this a
                 # model opened the app again and again ("switch to safari"
                 # repeated for 23 s, public benchmark).
-                self.feedback.append(BACKGROUND_OPENED.format(line=cmd.as_written))
+                windows = resolve_platform(self.cfg.platform) == "windows"
+                told = WINDOWS_BACKGROUND_OPENED if windows else BACKGROUND_OPENED
+                self.feedback.append(told.format(line=cmd.as_written))
         if res.error:
             timing.extra["error"] = res.error
             self._not_run(cmd)

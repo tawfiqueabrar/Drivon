@@ -156,7 +156,7 @@ WINDOWS_BACKGROUND_HINT = (
     'Open or switch to an app with open "Name", then click inside its window before typing or pressing keys there. '
     "Shortcuts with ctrl, alt or win are refused in this mode: click the button, field or menu item instead, or put "
     'the address in open "https://...". Plain keys (enter, tab, escape, arrows, page down) work. An app you open '
-    "stays behind the window in front: never open it again to bring it forward."
+    "comes into view, but the user's keyboard stays where it was; your keys go to the app you opened."
 )
 
 GRID_NOTE = "coordinates are on a 0-1000 grid over the attached screenshot: 0 0 is top-left, 1000 1000 bottom-right"

@@ -1,0 +1,73 @@
+# Everyday tasks on a Windows desktop: Chrome, a spreadsheet, files. Started by
+# hand, because it installs a whole office suite to have a spreadsheet.
+name: Everyday tasks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUST_TOOLCHAIN: "1.98.1"
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  try:
+    name: Everyday tasks
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --disable-pip-version-check -e ".[dev]"
+      - run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            clients/target
+          key: rust-${{ hashFiles('clients/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: rust-${{ hashFiles('clients/Cargo.lock') }}-
+      - name: Build the app
+        shell: pwsh
+        run: clients/windows/packaging/build-msi.ps1
+      - name: A spreadsheet named Excel in the Start menu
+        shell: pwsh
+        run: |
+          choco install libreoffice-fresh -y --no-progress | Select-Object -Last 3
+          $Link = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Excel.lnk")
+          $Link.TargetPath = "C:\Program Files\LibreOffice\program\scalc.exe"
+          $Link.Save()
+      - run: python clients/app/tests/everyday.py clients/windows/packaging/out/stage/DriVon.exe pictures
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: everyday
+          path: pictures
+  # On a prerelease of its own, next to the installer's.
+  pictures:
+    if: always()
+    needs: try
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: everyday
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete everyday --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create everyday *.png --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Everyday tasks" --notes "Pictures of the last check of everyday tasks ($GITHUB_SHA)."

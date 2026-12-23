@@ -13,8 +13,9 @@ use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersio
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::WindowsAndMessaging::{
-    BringWindowToTop, GA_ROOT, GetAncestor, GetCursorPos, GetForegroundWindow, GetWindowThreadProcessId, IsIconic,
-    SW_RESTORE, SW_SHOWNOACTIVATE, SetForegroundWindow, ShowWindow, WindowFromPoint,
+    BringWindowToTop, GA_ROOT, GWL_EXSTYLE, GetAncestor, GetCursorPos, GetForegroundWindow, GetWindowLongW,
+    GetWindowThreadProcessId, HWND_NOTOPMOST, HWND_TOPMOST, IsIconic, SW_RESTORE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow, SetWindowPos, ShowWindow, WS_EX_TOPMOST, WindowFromPoint,
 };
 use windows::core::PCWSTR;
 
@@ -139,6 +140,22 @@ fn bring_forward(raw: isize) -> bool {
             std::thread::sleep(Duration::from_millis(20));
         }
         false
+    }
+}
+
+/// Put a window above the others and leave the keyboard where it is: what was
+/// opened can be seen, by the user and in the picture the model gets.
+fn show_on_top(raw: isize) {
+    let h = probe::hwnd(raw);
+    let how = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    // SAFETY: window calls on a live handle; a stale one fails harmlessly.
+    unsafe {
+        if GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0 {
+            return;
+        }
+        // Windows keeps a plain raise under the window in front.
+        let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, how);
+        let _ = SetWindowPos(h, Some(HWND_NOTOPMOST), 0, 0, 0, 0, how);
     }
 }
 
@@ -313,6 +330,12 @@ impl Platform for Pc {
             && self.frontmost().is_none_or(|f| f.binding != a.binding)
         {
             self.activate(a.binding);
+        }
+        if !front
+            && let Some(a) = &app
+            && let Some((h, _)) = windows_of(a.binding).first()
+        {
+            show_on_top(*h);
         }
         Ok(Opened { kind: what.kind(), app })
     }
