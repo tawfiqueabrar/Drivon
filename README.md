@@ -229,7 +229,8 @@ app on a real desktop, with a scripted model and a recorded voice
 (`clients/app/tests/desktop.py`), then installs it, starts it and removes it.
 `everyday.yml`, started by hand, does everyday tasks in Chrome, a spreadsheet,
 Notepad and a chat page (`clients/app/tests/everyday.py`).
-Pushing a tag such as `v0.3.0` puts the installer on the Releases page.
+Pushing a tag such as `v0.3.0` runs all of `windows.yml`, and only if it passes
+puts the installer on the Releases page.
 
 ## Help and contributing
 
