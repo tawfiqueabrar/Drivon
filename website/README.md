@@ -13,8 +13,8 @@ To look at it on your PC, open `index.html` in a browser.
    window without signing in. A private repository's releases do not.
 2. Sign in at https://vercel.com with GitHub, choose **Add New**, **Project**,
    and import `drivon`.
-3. Set **Root Directory** to `website` and **Framework Preset** to **Other**.
-   Leave the build command empty.
+3. Leave the settings as they are. `vercel.json` in the main folder tells Vercel
+   to serve this folder and build nothing.
 4. Choose **Deploy**. The site gets an address ending in `.vercel.app`.
 
 Vercel then updates the site at every push to `main`. A domain of your own goes
