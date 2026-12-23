@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DriVon downloads</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2f4df5">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+<style>
+  .count { background: var(--blue); color: #fff; padding-block: 28px clamp(40px, 6vw, 80px); }
+  .count h1 { margin-top: clamp(32px, 5vw, 64px); font-size: 21px; line-height: 1.3; letter-spacing: 0; }
+  #total { font-size: clamp(84px, 17vw, 200px); line-height: 1.05; font-weight: 750; letter-spacing: -.04em; }
+  #since { color: var(--lime); font-weight: 620; min-height: 1.55em; }
+  .count .btn { margin-top: 26px; border: 0; font-family: inherit; cursor: pointer; }
+  .count :focus-visible { outline-color: var(--lime); }
+  .rest { padding-block: 40px 64px; }
+  .rest li { display: flex; justify-content: space-between; gap: 20px; padding-block: 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .rest p { max-width: 40em; margin-top: 24px; color: var(--soft); }
+</style>
+</head>
+<body>
+<main>
+<div class="count"><div class="wrap">
+  <a class="brand" href="../" translate="no"><img src="../assets/icon.svg" width="36" height="36" alt="">DriVon</a>
+  <h1>Installer downloads</h1>
+  <p id="total" aria-live="polite">…</p>
+  <p id="since"></p>
+  <button class="btn" id="again" type="button">Count again</button>
+</div></div>
+<div class="wrap rest">
+  <ul id="versions"></ul>
+  <p>GitHub counts each download of the installer. Someone who downloads it twice counts twice, and a download is not always an install. DriVon itself reports nothing.</p>
+  <p id="left-out"></p>
+</div>
+</main>
+<script src="/stats/stats.js"></script>
+</body>
+</html>

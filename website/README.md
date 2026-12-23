@@ -7,6 +7,11 @@ the newest release, so a new version only needs its number changed.
 
 To look at it on your PC, open `index.html` in a browser.
 
+## See the downloads
+
+Open `/stats/` on the site. It adds up GitHub's own download count of the
+installer in every release. It works while the repository is public.
+
 ## Put it online with Vercel
 
 1. Make sure the download address in `config.js` opens in a private browser
