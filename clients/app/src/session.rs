@@ -348,6 +348,8 @@ struct Run {
     stopped: bool,
     live: Option<LiveState>,
     mic_seq: u32,
+    /// When the last sound came in.
+    mic_at: f64,
     held: Vec<String>,
     focus: Option<Focus>,
     focus_after: Option<String>,
@@ -429,6 +431,7 @@ impl Run {
             stopped: false,
             live: None,
             mic_seq: 0,
+            mic_at: f64::NEG_INFINITY,
             held: vec![],
             focus: None,
             focus_after: None,
@@ -637,11 +640,16 @@ impl Run {
                 self.say(Event::Connected(c));
             }
             ev::LABEL_UPDATED => {
-                if let Some(l) = data::<LabelUpdated>(env.data) {
+                if let Some(mut l) = data::<LabelUpdated>(env.data) {
                     self.planning = matches!(l.label.as_str(), "Thinking" | "Working");
                     if matches!(l.label.as_str(), "Paused" | "Listening") {
                         self.taken = false;
                         self.halt(None);
+                    }
+                    // The brain's word for "nothing to do". Only an open
+                    // microphone listens.
+                    if l.label == "Listening" && self.live.is_none() && now - self.mic_at > 0.5 {
+                        l.label = String::new();
                     }
                     self.overlay
                         .with(|s| s.buddy.set_label(&l.label, l.detail.as_deref(), now));
@@ -804,6 +812,7 @@ impl Run {
                 self.send(ev::INPUT_TEXT_APPEND, &d)?;
             }
             Ask::Mic(pcm) => {
+                self.mic_at = clock::now();
                 if self.verified {
                     self.mic_seq = self.mic_seq.wrapping_add(1);
                     self.ws
@@ -811,6 +820,7 @@ impl Run {
                 }
             }
             Ask::MicEnd => {
+                self.mic_at = f64::NEG_INFINITY;
                 self.resume();
                 let (x, y) = self.platform.pointer();
                 self.send(ev::INPUT_AUDIO_END, &json!({"pointer": {"x": x, "y": y}}))?;
@@ -1131,6 +1141,10 @@ impl Run {
         let mut r = json!({"cmd_id": cmd.cmd_id, "ok": out.ok, "at": out.at, "observed": out.observed});
         if let Some(e) = &out.error {
             r["error"] = json!(e);
+        }
+        // The brain checks at once whether the app it opened is in front.
+        if first_word(&cmd.line) == "open" {
+            self.publish_state()?;
         }
         self.send(ev::COMMAND_RESULTS, &json!({"results": [r]}))?;
         self.say(Event::Ran {

@@ -159,6 +159,36 @@ fn show_on_top(raw: isize) {
     }
 }
 
+/// Windows' own helpers that put windows over everything: the frame it draws
+/// around a captured screen, Start, search, the touch keyboard. None is ever
+/// the app the user works in.
+const HELPERS: [&str; 7] = [
+    "svchost.exe",
+    "searchhost.exe",
+    "shellhost.exe",
+    "shellexperiencehost.exe",
+    "startmenuexperiencehost.exe",
+    "textinputhost.exe",
+    "lockapp.exe",
+];
+
+fn is_helper(pid: u32) -> bool {
+    let path = probe::image_path(pid).unwrap_or_default().to_ascii_lowercase();
+    HELPERS.contains(&path.rsplit('\\').next().unwrap_or_default())
+}
+
+/// The windows a person would call an app's, topmost first, with their app's
+/// process. Not DriVon's own.
+fn app_windows() -> impl Iterator<Item = (isize, u32)> {
+    let me = std::process::id();
+    probe::raw_windows()
+        .into_iter()
+        .filter(|w| w.visible && !w.cloaked && !w.iconic && !w.tool && !winlist::is_shell_window(&w.class))
+        .filter(|w| w.bounds[2] - w.bounds[0] > 60 && w.bounds[3] - w.bounds[1] > 40)
+        .map(|w| (w.hwnd, winlist::owner(&w).0))
+        .filter(move |(_, pid)| *pid != me && !is_helper(*pid))
+}
+
 /// A running app that `asked` names, also when it is minimized.
 fn running(asked: &str) -> Option<(App, isize)> {
     let mut best: Option<(u32, App, isize)> = None;
@@ -186,17 +216,14 @@ fn running(asked: &str) -> Option<(App, isize)> {
 fn opened_window(before: &[isize], fits: &dyn Fn(u32) -> bool) -> Option<App> {
     let start = Instant::now();
     let mut any = None;
-    while start.elapsed() < Duration::from_secs(5) {
-        for (h, w) in probe::windows() {
-            if w.owner.pid == std::process::id() {
-                continue;
+    // A big app that starts cold needs its time.
+    while start.elapsed() < Duration::from_secs(9) {
+        for (h, pid) in app_windows() {
+            if fits(pid) {
+                return app_of(pid);
             }
-            let new = !before.contains(&h);
-            if fits(w.owner.pid) {
-                return app_of(w.owner.pid);
-            }
-            if new && any.is_none() && !winlist::is_shell_window(&probe::class_name(probe::hwnd(h))) {
-                any = Some(w.owner.pid);
+            if any.is_none() && !before.contains(&h) {
+                any = Some(pid);
             }
         }
         // A new window of some other name: a launcher, or a localized app.
@@ -243,15 +270,12 @@ impl Platform for Pc {
         let me = std::process::id();
         if !front.0.is_null() {
             let (pid, _) = probe::owner_of(front);
-            if pid != me && pid != 0 && !winlist::is_shell_window(&probe::class_name(front)) {
+            if pid != me && pid != 0 && !winlist::is_shell_window(&probe::class_name(front)) && !is_helper(pid) {
                 return app_of(pid);
             }
         }
         // This app or the taskbar is in front: the user means what is under it.
-        probe::windows()
-            .into_iter()
-            .find(|(h, w)| w.owner.pid != me && !winlist::is_shell_window(&probe::class_name(probe::hwnd(*h))))
-            .and_then(|(_, w)| app_of(w.owner.pid))
+        app_windows().next().and_then(|(_, pid)| app_of(pid))
     }
 
     fn owner_at(&self, x: f64, y: f64) -> Option<App> {

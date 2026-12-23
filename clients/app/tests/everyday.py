@@ -107,10 +107,13 @@ def run(mode: str, tasks: list) -> list[str]:
     work = Path(tempfile.mkdtemp(prefix="drivon-model-"))
     script = {"log_seen": True, "say": {words: answers for words, answers, _ in tasks}}
     (work / "script.json").write_text(json.dumps(script), encoding="utf-8")
-    model = subprocess.Popen(
-        [sys.executable, HERE / "fake_openai.py", work / "script.json"], stdout=subprocess.PIPE, text=True
-    )
-    port = int(model.stdout.readline())
+    # Into a file: a pipe that nobody reads would stop the model once it is full.
+    heard = work / "model.log"
+    with heard.open("w") as out:
+        model = subprocess.Popen([sys.executable, HERE / "fake_openai.py", work / "script.json"], stdout=out)
+    while not heard.read_text().endswith("\n"):
+        time.sleep(0.1)
+    port = int(heard.read_text())
     settings = {"onboarded": True, "mode": mode, "drive_consent": True, "provider": "OpenAI", "consent": ["OpenAI"]}
     failed = []
     try:
@@ -127,6 +130,7 @@ def run(mode: str, tasks: list) -> list[str]:
                 time.sleep(1.2)
                 write(words)
                 time.sleep(0.3)
+                picture(f"{mode}-{n + 1}-asked")
                 press("enter")
                 start, ok = time.monotonic(), False
                 time.sleep(1.5)
@@ -146,13 +150,17 @@ def run(mode: str, tasks: list) -> list[str]:
                     failed.append(f"{mode}: {words}")
     finally:
         model.kill()
-        print(model.stdout.read(), flush=True)
+        print(heard.read_text(), flush=True)
     return failed
 
 
 def main() -> None:
     Path(sys.argv[2]).mkdir(parents=True, exist_ok=True)
     ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    # A Chrome that was used before: no welcome page.
+    chrome = Path.home() / "AppData/Local/Google/Chrome/User Data"
+    chrome.mkdir(parents=True, exist_ok=True)
+    (chrome / "First Run").touch()
     save_key("OPENAI_API_KEY", b"sk-not-a-real-key")
     failed = run("background", BACKGROUND) + run("drive", DRIVE)
     if failed:
