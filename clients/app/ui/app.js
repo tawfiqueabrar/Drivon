@@ -232,7 +232,7 @@ const PANES = {
     S.providers.filter((p) => p.key).map(keyRow),
   ],
   Safety: () => [
-    flag("Ask before risky steps", "Sending, buying, deleting and similar steps wait for your yes.", "confirm_risky"),
+    flag("Ask me before every risky step", "Off: DriVon does what you tell it without asking. It asks only before it pays, deletes or uses a password that you did not ask for.", "ask_first"),
     item("Private mode", "Name one open app, such as Notepad. DriVon then sees and uses only that app. Empty means the whole screen.",
       field("private", { placeholder: "Whole screen", "aria-label": "Private mode app", onchange: (e) => { const v = e.target.value; delete L.draft.private; set("private_app", v); } }, S.settings.private_app)),
     h("div", { class: "note small", style: "margin-top:12px" }, "Esc once clears drawings and stops the voice. Esc twice stops everything, in every mode."),

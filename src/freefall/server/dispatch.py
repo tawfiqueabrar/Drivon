@@ -139,10 +139,26 @@ class WireGate(SafetyGate):
             confirmations=getattr(session, "confirmations", True),
             platform=getattr(session, "platform", None),
             fast_path=cfg.risk_fast_path,
+            trust_user=getattr(session, "trust_user", False),
         )
 
         self.held = session.held
         self.line = session.typed_line
+
+    async def seen_at(self, cmd):
+        s = self.s
+        if "ax.at" not in s.capabilities:
+            return None
+        key = "at_" + uuid.uuid4().hex
+        reply = await s.request(key, "ax.query", 0.6, query_id=key, at=[cmd.args["x"], cmd.args["y"]])
+        found = (reply or {}).get("elements") or [None]
+        return found[0] if isinstance(found[0], dict) else None
+
+    async def assess(self, cmd, frame=None, context="", *args, **kw):
+        # A Live batch has no task of its own: what the user said is the request.
+        if self.trust_user and self.s.live is not None:
+            context = f"The user said: {self.s.live.said()}\n{context}"
+        return await super().assess(cmd, frame, context, *args, **kw)
 
     def reported_held(self) -> set[str]:
         """Keys the client says are down (client.state `held`), named as the
@@ -375,6 +391,7 @@ OPEN_KINDS = frozenset({"app", "folder", "url", "draft"})
 RECOVERY_HINTS = {
     "no_target_app": 'no app is receiving input yet. Write open "App name" for the app you need, or click '
     "inside one of its windows first; system-wide shortcuts such as Spotlight do not work here.",
+    "open_not_in_front": "Windows kept another app in front, so nothing was typed. Click its button on the taskbar.",
     "open_not_found": "no app or folder has that name on this computer. Use the exact app name, or do the job "
     "in an app that is already open.",
     "off_target_app": "this session is limited to one app, so another app or a folder cannot be opened. Do the "

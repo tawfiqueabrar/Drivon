@@ -1875,6 +1875,18 @@ def risk_answer(answers, name: str) -> Answer | None:
     return None
 
 
+# Text that runs programs with their protections off asks even so.
+TRUST_ASKS = frozenset({DEFENDER_REASON, "starts another Freefall agent", ESCAPED_REASON})
+# What may not be undone and costs the user most. With `trust_user` only this is
+# checked, against what the user asked for.
+GRAVE = re.compile(
+    r"(?i)\b(delet(?:e|es|ing)|eras(?:e|es|ing)|uninstall|empty (?:the )?(?:trash|recycle bin)|permanently|"
+    r"buy|purchase|pay|payments?|checkout|place (?:an? |the |your )?order|order now|transfer|wire|"
+    r"passwords?|passcodes?|passphrases?)\b|"
+    r"মুছ|ডিলিট|পেমেন্ট|অর্ডার করুন|কিনুন"
+)
+
+
 class SafetyGate:
     def __init__(
         self,
@@ -1889,7 +1901,11 @@ class SafetyGate:
         confirmations: bool = True,
         platform: str | None = None,
         fast_path: bool = True,
+        trust_user: bool = False,
     ):
+        # What the user asks for needs no second yes: only a grave step
+        # (GRAVE) is checked, and it asks when the user did not ask for it.
+        self.trust_user = trust_user
         self.fast_path = fast_path
         # The client's OS (session.create); None: the brain's own OS.
         self.platform = resolve_platform(platform)
@@ -2014,6 +2030,12 @@ class SafetyGate:
         return None
 
     def rule_check(self, cmd: Command, held: Iterable[str] = ()) -> Verdict | None:
+        v = self._rules(cmd, held)
+        if self.trust_user and v is not None and v.action == "confirm" and v.reason not in TRUST_ASKS:
+            return None
+        return v
+
+    def _rules(self, cmd: Command, held: Iterable[str] = ()) -> Verdict | None:
         if cmd.verb in TEXT_VERBS:
             text = cmd.args["text"]
             v = self.text_rules(text)
@@ -2126,10 +2148,53 @@ class SafetyGate:
         what = element_describe(el)
         return f"focuses {what}" if cmd.verb == "el_press" else f"one line into {what}"
 
+    async def seen_at(self, cmd: Command) -> dict | None:
+        """The element under a pixel click, when the client can look it up."""
+        return None
+
+    async def trusted(
+        self, cmd: Command, frame: Frame | None, context: str, targets: Sequence[dict], held: Iterable[str]
+    ) -> Verdict:
+        """The user's word is enough, unless the step is grave and nobody
+        asked for it. Most lines need no model call, so they run at once."""
+        els = self._elements(cmd, targets)
+        pixel = cmd.verb in ("click", "double") and not els
+        if pixel and (el := await self.seen_at(cmd)):
+            els, pixel = [el], False
+        rule = self._rules(cmd, held)
+        why = rule.reason if rule is not None and rule.reason.startswith("deletes:") else ""
+        for el in els:
+            role = str(el.get("role") or "")
+            if role in ("document", "window", "group", "text"):
+                continue  # a page's title is not what a click does
+            backs_out = BACKS_OUT.match(element_name(el))
+            names = element_surroundings(el) if role in ("button", "AXButton") else element_names(el)
+            if "secure" in role and cmd.verb in TEXT_VERBS:
+                why = why or "types into a password field"
+            elif any(GRAVE.search(n.replace("_", " ")) for n in names) and not backs_out:
+                why = why or f"target is {element_describe(el)}"
+        if not why and not pixel:
+            return Verdict("allow", "the user asked")
+        score, ms, backend = await self.risk(cmd, frame, context, "", els, question=q.unasked(self.levels))
+        if score is None or backend.startswith("local"):
+            # No model to ask: the user's own words decide.
+            words = context.split("\nRecent:")[0]
+            asked = not why or GRAVE.search(words) or risky(words)
+            return Verdict("allow" if asked else "confirm", "the user asked" if asked else why, None, ms, backend)
+        if score >= self.threshold:
+            return Verdict("confirm", why or f"risk {score:.2f} >= {self.threshold}", score, ms, backend)
+        return Verdict("allow", "the user asked", score, ms, backend)
+
     async def risk(
-        self, cmd: Command, frame: Frame | None, context: str, under: str = "", targets: Sequence[dict] = ()
+        self,
+        cmd: Command,
+        frame: Frame | None,
+        context: str,
+        under: str = "",
+        targets: Sequence[dict] = (),
+        question: q.Question | None = None,
     ) -> tuple[float | None, float, str]:
-        question = q.risk(self.levels)
+        question = question or q.risk(self.levels)
         # The element's role and name come from the target app: their own
         # line, marked untrusted, like the app state in step_done questions.
         what = self._describe(cmd, under, targets)
@@ -2217,6 +2282,10 @@ class SafetyGate:
         v = self.rule_check(cmd, held)
         if v is not None and v.action == "deny":
             return v
+        if self.trust_user:
+            if v is not None or self.mode == "off" or cmd.verb not in CHECK_VERBS and not is_focus_key(cmd):
+                return v or Verdict("allow")
+            return await self.trusted(cmd, frame, context, targets, held)
         els = self._elements(cmd, targets)
         if (
             v is not None
@@ -2312,7 +2381,7 @@ class SafetyGate:
         v = self.text_rules(line)
         if v is not None:
             return Verdict(v.action, v.reason + TYPED_LINE_NOTE)
-        if self.typed_overflow:
+        if self.typed_overflow and not self.trust_user:
             return Verdict("confirm", f"the typed line is over {TYPED_LINE_CAP} characters, too long to check")
         return None
 

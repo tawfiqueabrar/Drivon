@@ -37,6 +37,8 @@ pub trait Points {
     /// Add `text` to the field the last click chose, if there is one.
     fn type_text(&mut self, text: &str, target: TargetBinding) -> Option<&'static str>;
     fn focus(&mut self) -> Option<Focus>;
+    /// The control under a point of the screen.
+    fn at(&mut self, x: f64, y: f64) -> Option<Focus>;
 }
 
 pub trait Platform: Send + Sync {

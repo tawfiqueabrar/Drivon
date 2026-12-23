@@ -25,7 +25,9 @@ pub struct Settings {
     /// The companies the user agreed to send the screen and voice to. None:
     /// never asked.
     pub consent: Option<Vec<String>>,
-    pub confirm_risky: bool,
+    /// Ask before every send, delete, purchase and similar step. Off: what the
+    /// user asked for just runs.
+    pub ask_first: bool,
     /// Private mode: only this app is seen and used. Empty: the whole screen.
     pub private_app: String,
     pub show_companion: bool,
@@ -54,7 +56,7 @@ impl Default for Settings {
             model: String::new(),
             live_provider: crate::providers::LIVE_MODELS[0].0.into(),
             consent: None,
-            confirm_risky: true,
+            ask_first: false,
             private_app: String::new(),
             show_companion: true,
             follow_pointer: true,

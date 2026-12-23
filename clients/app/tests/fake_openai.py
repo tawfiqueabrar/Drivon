@@ -2,7 +2,7 @@
 with lines from a script, and the realtime WebSocket calls tools while the
 "user" is still talking. Prints its port, then one JSON line per event.
 
-Usage: fake_openai.py SCRIPT.json
+Usage: fake_openai.py SCRIPT.json ("risk" is the safety checker's score, 0 to 4)
 {"say": {"<words in the task>": ["first turn", "second turn"]},
  "heard": "<what push to talk makes of any recording>",
  "live": [{"after_chunks": 5, "lines": ["click @\\"Save\\""]}]}
@@ -49,7 +49,7 @@ def judge(question: dict, asked: str) -> dict:
     if question["type"] == "choice":
         return out | {"choice": question["choices"][0]["value"]}
     if question["type"] == "score":
-        return out | {"score": 0}
+        return out | {"score": SCRIPT.get("risk", 0)}
     no = question["name"] == "needs_replan" or "everything the task asks for" in asked
     return out | {"probability": 0.05 if no else 0.95}
 

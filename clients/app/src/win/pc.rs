@@ -6,12 +6,16 @@ use std::time::{Duration, Instant};
 
 use freefall_client_core::backend::{Accessibility, Capture, Input};
 use freefall_client_core::privacy::TargetBinding;
+use freefall_windows::keys::EXTRA_INFO;
 use freefall_windows::win::{ax::WinAx, capture::WinCapture, input::WinInput, probe};
 use freefall_windows::winlist;
 use windows::Win32::Foundation::{LPARAM, POINT, WPARAM};
 use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, GA_ROOT, GWL_EXSTYLE, GetAncestor, GetCursorPos, GetForegroundWindow, GetWindowLongW,
     GetWindowThreadProcessId, HWND_NOTOPMOST, HWND_TOPMOST, IsIconic, SMTO_ABORTIFHUNG, SW_RESTORE, SW_SHOWNOACTIVATE,
@@ -133,6 +137,27 @@ fn bring_forward(raw: isize) -> bool {
         let _ = SetForegroundWindow(h);
         if joined {
             let _ = AttachThreadInput(me, front, false);
+        }
+        if GetForegroundWindow() != h {
+            // Refused, as when the user clicked elsewhere a moment ago. The
+            // program that sent the last input may still do it: a key that no
+            // app uses is input.
+            let key = |flags| INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VIRTUAL_KEY(0xE8),
+                        dwFlags: flags,
+                        dwExtraInfo: EXTRA_INFO,
+                        ..Default::default()
+                    },
+                },
+            };
+            SendInput(
+                &[key(Default::default()), key(KEYEVENTF_KEYUP)],
+                size_of::<INPUT>() as i32,
+            );
+            let _ = SetForegroundWindow(h);
         }
         for _ in 0..25 {
             if GetForegroundWindow() == h {
@@ -310,6 +335,7 @@ impl Platform for Pc {
     }
 
     fn open(&self, what: &Target, front: bool) -> Result<Opened, String> {
+        let was = self.frontmost().map(|a| a.binding);
         let before: Vec<isize> = probe::windows().iter().map(|w| w.0).collect();
         let same_file =
             |path: String| move |pid: u32| probe::image_path(pid).is_some_and(|p| p.eq_ignore_ascii_case(&path));
@@ -359,6 +385,10 @@ impl Platform for Pc {
             let start = Instant::now();
             while start.elapsed() < Duration::from_secs(1) && self.frontmost().is_none_or(|f| f.binding != a.binding) {
                 std::thread::sleep(Duration::from_millis(30));
+            }
+            if was.is_some() && self.frontmost().map(|f| f.binding) == was {
+                // Typing now would go into the app that is still there.
+                return Err("open_not_in_front".into());
             }
         }
         if !front
