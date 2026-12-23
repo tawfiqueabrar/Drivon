@@ -35,6 +35,12 @@ def test_a_table_is_typed_into_a_spreadsheet(app):
     assert action("press return", CELL, app) == "allow"
 
 
+def test_libreoffice_names_only_its_window():
+    assert action(TABLE, {"role": "window", "title": "Untitled 1 \u2014 LibreOffice Calc"}, "soffice.bin") == "allow"
+    assert action(TABLE, {"role": "window", "title": "Untitled 1 \u2014 LibreOffice Writer"}, "soffice.bin") == "confirm"
+    assert action(TABLE, {"role": "window", "title": "Save Document?"}, "soffice.bin") == "confirm"
+
+
 def test_paragraphs_are_typed_into_a_document():
     assert action('type "Dear all,\\nthank you."', PAGE, "notepad.exe") == "allow"
     assert action("press return", PAGE, "winword.exe") == "allow"

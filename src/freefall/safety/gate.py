@@ -1574,8 +1574,14 @@ def editor_text_area(el: dict, app: str | None) -> bool:
 
 
 def in_cell(els: Sequence[dict], app: str | None) -> bool:
-    """The keys go to a cell of a spreadsheet."""
-    return (app or "").lower() in SPREADSHEET_APPS and bool(els) and all(el.get("role") == "cell" for el in els)
+    """The keys go to a cell of a spreadsheet. LibreOffice names only its
+    window while no screen reader runs; its dialogs are windows of their own."""
+
+    def cell(el: dict) -> bool:
+        window = el.get("role") == "window" and element_name(el).endswith("LibreOffice Calc")
+        return el.get("role") == "cell" or window
+
+    return (app or "").lower() in SPREADSHEET_APPS and bool(els) and all(map(cell, els))
 
 
 def return_may_send(el: object, app: str | None = None) -> bool:

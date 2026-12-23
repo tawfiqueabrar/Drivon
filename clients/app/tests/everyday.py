@@ -72,6 +72,27 @@ def keyboard() -> str:
     return subprocess.run(["powershell", "-NoProfile", "-c", ask], capture_output=True, text=True).stdout.strip()
 
 
+def approve() -> None:
+    """Click Approve when DriVon asks: saving a file does."""
+    cards = [h for h, _ in windows() if class_of(h) == "DriVonOverlay"]
+    rects = []
+    for h in cards:
+        r = wintypes.RECT()
+        user32.GetWindowRect(h, ctypes.byref(r))
+        rects.append((r.right - r.left, r.bottom - r.top, r.left, r.top))
+    # The other overlay is as large as the screen.
+    for w, h, x, y in rects:
+        if 100 < w < 600 and 60 < h < 300:
+            print("    asked to approve", (x, y, w, h), flush=True)
+            time.sleep(0.5)
+            picture(f"approve-{len(list(Path(sys.argv[2]).glob('approve-*')))}")
+            user32.SetCursorPos(x + w * 72 // 100, y + h * 76 // 100)
+            user32.mouse_event(2, 0, 0, 0, 0)
+            user32.mouse_event(4, 0, 0, 0, 0)
+            time.sleep(1)
+            return
+
+
 def minimize(words: str) -> None:
     for h, title in windows():
         if words.lower() in title.lower():
@@ -150,6 +171,7 @@ def run(mode: str, tasks: list) -> list[str]:
                 start, ok = time.monotonic(), False
                 time.sleep(1.5)
                 while not ok and time.monotonic() - start < 25:
+                    approve()
                     try:
                         ok = check()
                     except (OSError, KeyError, zipfile.BadZipFile):
