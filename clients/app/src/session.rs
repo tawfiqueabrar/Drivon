@@ -1044,6 +1044,11 @@ impl Run {
             if let Some(c) = &self.focus_after {
                 s["ax_focus"]["after_cmd"] = json!(c);
             }
+            // Where the keys go. In Background they may go to another app than
+            // the one the user is in, whose focus this is.
+            if self.cfg.mode == Mode::Drive && self.cfg.bound.is_none() {
+                s["frontmost_bundle"] = json!(f.program);
+            }
         }
         // Every time, changed or not: the brain trusts a focus report only when
         // it came a while after the last command.
@@ -1518,6 +1523,9 @@ fn action_loop(p: Arc<dyn Platform>, cfg: &Config, tx: &Sender<Msg>, rx: &Receiv
                 },
                 a,
             ) => {
+                if let Ok(a) = a.as_mut() {
+                    a.settle(&line);
+                }
                 if !current(t) {
                     continue; // stopped before it began
                 }

@@ -352,8 +352,8 @@ def test_return_with_no_known_app_still_asks(monkeypatch):
     assert verdict(monkeypatch, "press return", BODY, app=None).action == "confirm"
 
 
-@pytest.mark.parametrize("app", ["com.apple.Notes", "notepad.exe", "Notepad", "code", "winword"])
-def test_windows_has_no_exemption(monkeypatch, app):
+@pytest.mark.parametrize("app", ["com.apple.Notes", "code.exe", "Notepad", "code", "winword"])
+def test_windows_exempts_only_its_document_programs(monkeypatch, app):
     assert verdict(monkeypatch, "press return", DOC, platform="windows", app=app).action == "confirm"
 
 

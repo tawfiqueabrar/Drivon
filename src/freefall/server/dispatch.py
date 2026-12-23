@@ -19,7 +19,7 @@ from ..commands import COORD_VERBS, ELEMENT_REF_VERBS, GUIDE_VERBS, MUTATING, Co
 from ..elements import _clean_text
 from ..platforms import resolve_platform
 from ..act.keys import normalize_key
-from ..safety.gate import MODIFIER_KEYS, UNKNOWN_FOCUS, SafetyGate, _unside
+from ..safety.gate import MODIFIER_KEYS, MULTILINE, UNKNOWN_FOCUS, SafetyGate, _unside
 from ..tasks.routines import Recording
 
 
@@ -509,17 +509,20 @@ class SessionBrain(Brain):
         waits for the client's next report. Focus is unknown for a moment
         after every line that moves it, so `open "Notepad"` and then `type
         "two words"` asked each time. The line is assessed again with the
-        reported element named; without a report it asks as before."""
-        asks = self.gate.live and verdict.action == "confirm" and verdict.reason == UNKNOWN_FOCUS
+        reported element named; without a report it asks as before. The same
+        for text with line breaks, which only types on in a document or a
+        spreadsheet's cell: that takes the app's name too, reported in Drive."""
+        lines = verdict.reason == MULTILINE and self.executor.s.mode == "drive"
+        asks = self.gate.live and verdict.action == "confirm" and (lines or verdict.reason == UNKNOWN_FOCUS)
         if self.executor.s.platform != "windows" or not asks:
             return verdict
         until = time.monotonic() + FOCUS_WAIT_S
-        while (focus := self.client_focus()) is None:
+        while (focus := self.client_focus()) is None or (lines and await self.front_bundle() is None):
             if self._stopping() or time.monotonic() > until:
                 return verdict
             await asyncio.sleep(0.05)
         context = f"Task: {self.task}\nRecent: {'; '.join(self.confirmed[-4:])}"
-        return await self.gate.assess(cmd, frame, context, **{**(plan or {}), "targets": [focus]})
+        return await self.gate.assess(cmd, frame, context, **{**(plan or {}), "targets": [focus], "app": await self.front_bundle()})
 
     async def _dispatch(self, cmd, timing, frame, assessment=None, plan=None):
         if cmd.verb == "point" or self.refuses(cmd):

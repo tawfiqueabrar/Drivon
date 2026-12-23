@@ -184,6 +184,7 @@ fn start(script: &Value) -> Option<App> {
         role: "field".into(),
         title: "Text editor".into(),
         context: None,
+        program: None,
     });
     pc.world().pressable.push([100.0, 100.0, 80.0, 30.0]);
     let seen = Arc::new(Mutex::new(Seen::default()));

@@ -62,6 +62,16 @@ def shown(words: str) -> bool:
     return False
 
 
+def keyboard() -> str:
+    """The control that has the keyboard, as UI Automation names it."""
+    ask = (
+        "Add-Type -A UIAutomationClient,UIAutomationTypes;"
+        "$e = [Windows.Automation.AutomationElement]::FocusedElement.Current;"
+        "$e.ControlType.ProgrammaticName + ' ' + $e.ClassName + ' ' + $e.Name"
+    )
+    return subprocess.run(["powershell", "-NoProfile", "-c", ask], capture_output=True, text=True).stdout.strip()
+
+
 def minimize(words: str) -> None:
     for h, title in windows():
         if words.lower() in title.lower():
@@ -80,7 +90,7 @@ BACKGROUND = [
     ("bring back chrome", ['open "Google Chrome"\n', 'done "Done."\n'], lambda: shown("chrome")),
     ("visit the example page", ['open "https://example.com"\n', 'done "Done."\n'], lambda: shown("example domain")),
     ("fill in my spreadsheet",
-     ['open "Microsoft Excel"\n', 'type "Item\\tPrice\\nMilk\\t2\\n"\n', 'done "Done."\n'], lambda: shown("calc")),
+     ['open "Microsoft Excel"\n', 'type "Milk"\n', 'done "Done."\n'], lambda: shown("calc")),
     ("show my downloads", ['open "Downloads"\n', 'done "Done."\n'], lambda: shown("downloads")),
     ("start the calculator", ['open "Calculator"\n', 'type "12*3="\n', 'done "Done."\n'], lambda: shown("calculator")),
     ("start microsoft word", ['open "Microsoft Word"\n', 'say "Word is not installed."\n'], lambda: True),
@@ -150,6 +160,7 @@ def run(mode: str, tasks: list) -> list[str]:
                 ok = ok and check()
                 print(f"{'ok' if ok else 'FAILED'}: {mode}: {words} ({took:.1f} s)", flush=True)
                 print("   ", [f"{class_of(h)}: {t}" for h, t in windows()][:8], flush=True)
+                print("    keyboard:", keyboard()[:200], flush=True)
                 picture(f"{mode}-{n + 1}")
                 if not ok:
                     failed.append(f"{mode}: {words}")

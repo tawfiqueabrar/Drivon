@@ -1525,7 +1525,13 @@ CODE_EDITOR_APPS = frozenset(
         "com.sublimetext.4",
     }
 )
-EDITOR_APPS = DOCUMENT_APPS | CODE_EDITOR_APPS
+# The same on Windows, by program file: DriVon's client names the program that
+# has the keyboard, in Drive only.
+WINDOWS_DOCUMENT_APPS = frozenset({"notepad.exe", "wordpad.exe", "winword.exe", "swriter.exe"})
+EDITOR_APPS = DOCUMENT_APPS | CODE_EDITOR_APPS | WINDOWS_DOCUMENT_APPS
+# In a spreadsheet's cell, Tab and Return only go to the next cell: that is how
+# a table is typed. LibreOffice runs all its programs as soffice.bin.
+SPREADSHEET_APPS = frozenset({"excel.exe", "soffice.bin"})
 MULTILINE_ROLES = {"AXTextArea", "document"}
 # How a code editor's own text area names itself: Xcode's "Source Editor",
 # VS Code's and Cursor's "Editor content; ...", JetBrains' "Editor for
@@ -1567,6 +1573,11 @@ def editor_text_area(el: dict, app: str | None) -> bool:
     return True
 
 
+def in_cell(els: Sequence[dict], app: str | None) -> bool:
+    """The keys go to a cell of a spreadsheet."""
+    return (app or "").lower() in SPREADSHEET_APPS and bool(els) and all(el.get("role") == "cell" for el in els)
+
+
 def return_may_send(el: object, app: str | None = None) -> bool:
     """A text input whose Return can send or submit: every text input but a
     single-line search or address field and, with `app` (the bundle id of the
@@ -1594,6 +1605,7 @@ def has_line_break(text: str) -> bool:
 
 
 UNKNOWN_FOCUS = "the focused element is unknown"
+MULTILINE = "multiline text presses Return"
 
 
 def presses_focus(cmd: Command) -> bool:
@@ -2003,7 +2015,7 @@ class SafetyGate:
                 return v
             if has_line_break(text):
                 # Typing this presses Return mid-text in whatever app has focus.
-                return Verdict("confirm", "multiline text presses Return")
+                return Verdict("confirm", MULTILINE)
             mods = self.held_keys(held) & CHORD_MODIFIERS
             if mods:
                 # Under a held Cmd, Control or Option each typed character is
@@ -2039,6 +2051,12 @@ class SafetyGate:
             keys = set(cmd.args["keys"])
             return not (keys <= SAFE_KEYS or keys in self.safe_combos)
         return True
+
+    def _editor_app(self, app: str | None) -> str | None:
+        """`app` when its name can be one of this platform's editors."""
+        if self.platform == "windows":
+            return app if (app or "").lower() in WINDOWS_DOCUMENT_APPS else None
+        return app if self.platform == "macos" else None
 
     @staticmethod
     def _elements(cmd: Command, targets: Sequence[dict]) -> list[dict]:
@@ -2193,6 +2211,15 @@ class SafetyGate:
         v = self.rule_check(cmd, held)
         if v is not None and v.action == "deny":
             return v
+        els = self._elements(cmd, targets)
+        if (
+            v is not None
+            and v.reason == MULTILINE
+            and self.platform == "windows"
+            and not self.held_keys(held)
+            and (in_cell(els, app) or (els and all(editor_text_area(el, self._editor_app(app)) for el in els)))
+        ):
+            v = None  # a new line of a document, or the next row of a table
         if v is None and self.needs_risk_check(cmd, held):
             why = self.fast_allow(cmd, held) if allow_fast else None
             if why is not None:
@@ -2209,12 +2236,13 @@ class SafetyGate:
                 # plain Return (Shift at most) in a document or text area of
                 # an editor app the client named.
                 plain = self.keys_down(cmd, held) <= {"return", "shift"}
-                editor = app if plain and self.platform == "macos" else None
+                editor = self._editor_app(app) if plain else None
                 field = next((el for el in self._elements(cmd, targets) if return_may_send(el, editor)), None)
                 if field is not None:
                     # Worded so the confirmation names it (dispatch.ask).
                     floor = f"the focused element is {element_describe(field)}, where Return may send"
-            if not floor and cmd.verb in TEXT_VERBS and _tab_then_press(cmd.args["text"]):
+            tabs = cmd.verb in TEXT_VERBS and _tab_then_press(cmd.args["text"])
+            if not floor and tabs and not in_cell(self._elements(cmd, targets), app):
                 # Tab moves focus mid-text; the space or line break after it
                 # presses whatever took focus.
                 floor = UNKNOWN_FOCUS

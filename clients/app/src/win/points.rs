@@ -148,6 +148,8 @@ impl Points for WinPoints {
             }
             let secret = e.CurrentIsPassword().map_or(true, |p| p.as_bool());
             let title = probe::title(GetForegroundWindow().0 as isize);
+            let path = probe::image_path(e.CurrentProcessId().ok()? as u32).unwrap_or_default();
+            let program = path.rsplit('\\').next().unwrap_or_default().to_ascii_lowercase();
             Some(Focus {
                 role: if secret { "secure field" } else { Self::role(&e) }.into(),
                 title: if secret {
@@ -156,6 +158,7 @@ impl Points for WinPoints {
                     e.CurrentName().map(|n| n.to_string()).unwrap_or_default()
                 },
                 context: (!title.is_empty()).then_some(title),
+                program: (!program.is_empty()).then_some(program),
             })
         }
     }

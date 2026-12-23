@@ -17,6 +17,8 @@ pub struct Focus {
     pub role: String,
     pub title: String,
     pub context: Option<String>,
+    /// The app's program file, such as `excel.exe`.
+    pub program: Option<String>,
 }
 
 /// What `open` opened.
@@ -52,6 +54,9 @@ pub trait Platform: Send + Sync {
     fn find_app(&self, name: &str) -> Option<App>;
     fn activate(&self, app: TargetBinding) -> bool;
     fn pointer(&self) -> (f64, f64);
+    /// Wait until the last click or key has done its work: the app answers
+    /// again and no other window is coming to the front.
+    fn settle(&self) {}
     /// `front`: bring what was opened to the front (Drive).
     fn open(&self, what: &Target, front: bool) -> Result<Opened, String>;
     fn copy_png(&self, png: &[u8]) -> Result<(), String>;

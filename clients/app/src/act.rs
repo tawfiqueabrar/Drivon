@@ -64,6 +64,8 @@ pub struct Actor {
     ax: Box<dyn Accessibility>,
     /// The app the last command went to: keys follow it.
     last: Option<App>,
+    /// The last command typed: the next one may follow at once.
+    typed: bool,
     me: u32,
 }
 
@@ -89,6 +91,7 @@ impl Actor {
             drive_consent,
             bound,
             last: None,
+            typed: false,
             me: std::process::id(),
         })
     }
@@ -143,6 +146,16 @@ impl Actor {
             Ok(o) => o,
             Err(e) => Outcome::fail(e),
         }
+    }
+
+    /// Typing goes to the window in front, so what the line before it opened (a
+    /// dialog, a menu) has to be there first.
+    pub fn settle(&mut self, line: &Line) {
+        let typed = matches!(line, Line::Type { .. });
+        if self.mode == Mode::Drive && !self.typed && (typed || matches!(line, Line::Press { .. })) {
+            self.platform.settle();
+        }
+        self.typed = typed;
     }
 
     fn checked(&mut self, line: &Line, map: Option<&Mapping>, mode: Mode) -> Result<Outcome, String> {

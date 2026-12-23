@@ -8,14 +8,15 @@ use freefall_client_core::backend::{Accessibility, Capture, Input};
 use freefall_client_core::privacy::TargetBinding;
 use freefall_windows::win::{ax::WinAx, capture::WinCapture, input::WinInput, probe};
 use freefall_windows::winlist;
-use windows::Win32::Foundation::POINT;
+use windows::Win32::Foundation::{LPARAM, POINT, WPARAM};
 use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, GA_ROOT, GWL_EXSTYLE, GetAncestor, GetCursorPos, GetForegroundWindow, GetWindowLongW,
-    GetWindowThreadProcessId, HWND_NOTOPMOST, HWND_TOPMOST, IsIconic, SW_RESTORE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow, SetWindowPos, ShowWindow, WS_EX_TOPMOST, WindowFromPoint,
+    GetWindowThreadProcessId, HWND_NOTOPMOST, HWND_TOPMOST, IsIconic, SMTO_ABORTIFHUNG, SW_RESTORE, SW_SHOWNOACTIVATE,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SendMessageTimeoutW, SetForegroundWindow, SetWindowPos, ShowWindow,
+    WM_NULL, WS_EX_TOPMOST, WindowFromPoint,
 };
 use windows::core::PCWSTR;
 
@@ -367,6 +368,23 @@ impl Platform for Pc {
             show_on_top(*h);
         }
         Ok(Opened { kind: what.kind(), app })
+    }
+
+    fn settle(&self) {
+        let start = Instant::now();
+        let (mut last, mut calm) = (0, 0);
+        while calm < 3 && start.elapsed() < Duration::from_millis(2500) {
+            std::thread::sleep(Duration::from_millis(40));
+            // SAFETY: an empty message; an app that is busy opening a dialog
+            // does not answer it.
+            let (front, answers) = unsafe {
+                let h = GetForegroundWindow();
+                let r = SendMessageTimeoutW(h, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 500, None);
+                (h.0 as isize, r.0 != 0)
+            };
+            calm = if answers && front == last { calm + 1 } else { 0 };
+            last = front;
+        }
     }
 
     fn copy_png(&self, png: &[u8]) -> Result<(), String> {
