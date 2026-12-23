@@ -32,7 +32,8 @@ def seen(body: dict) -> str:
 
 
 def reply(body: dict) -> str:
-    text = json.dumps(body.get("input"))
+    # The task at hand, not those before it that the messages also hold.
+    text = next((line for line in seen(body).split("\n") if line.startswith("Task: ")), json.dumps(body.get("input")))
     for words, answers in SCRIPT.get("say", {}).items():
         if words in text:
             n = turns.get(words, 0)

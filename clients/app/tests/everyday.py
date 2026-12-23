@@ -121,7 +121,12 @@ def run(mode: str, tasks: list) -> list[str]:
             start = time.monotonic()
             while "listening on" not in app.log("brain.log") and time.monotonic() - start < 60:
                 time.sleep(0.2)
-            time.sleep(3)
+            # The first window of a cold start takes a while.
+            while user32.GetForegroundWindow() not in [h for h, t in windows() if t == "DriVon"]:
+                if time.monotonic() - start > 60:
+                    break
+                time.sleep(0.2)
+            time.sleep(2)
             for n, (words, _, check) in enumerate(tasks):
                 if words == "bring back chrome":
                     minimize("example domain" if mode == "drive" else "nothing")
