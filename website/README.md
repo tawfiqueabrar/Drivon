@@ -2,8 +2,8 @@
 
 One page, plain HTML, CSS and JavaScript. Nothing to build or install.
 
-`config.js` holds the version and the download address. Change it when a new
-installer is out, and every button follows.
+`config.js` holds the version and the download address. The address always gives
+the newest release, so a new version only needs its number changed.
 
 To look at it on your PC, open `index.html` in a browser.
 
