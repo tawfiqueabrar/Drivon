@@ -4,7 +4,6 @@
 
 <p align="center">
   <a href="https://github.com/tawfiqueabrar/Drivon/releases/latest"><img src="https://img.shields.io/github/v/release/tawfiqueabrar/Drivon?label=release&color=2F4DF5" alt="Latest release"></a>
-  <a href="https://github.com/tawfiqueabrar/Drivon/actions/workflows/windows.yml"><img src="https://github.com/tawfiqueabrar/Drivon/actions/workflows/windows.yml/badge.svg" alt="Windows tests"></a>
   <img src="https://img.shields.io/badge/Windows-10%20and%2011-2F4DF5" alt="Windows 10 and 11">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2F4DF5" alt="License: MIT"></a>
 </p>
