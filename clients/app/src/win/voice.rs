@@ -4,18 +4,18 @@
 use std::any::Any;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{Sample, SampleFormat, Stream, StreamConfig};
+use cpal::{ErrorKind, Sample, SampleFormat, Stream, StreamConfig};
 use windows::Media::SpeechSynthesis::SpeechSynthesizer;
 use windows::Storage::Streams::DataReader;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
 use windows::core::{HSTRING, w};
 
-use crate::audio::{Feed, RATE, for_speakers};
+use crate::audio::{Feed, RATE, Sound, for_speakers, listen};
 use crate::engine::MicChunk;
 
 fn name(d: &cpal::Device) -> String {
@@ -75,7 +75,33 @@ impl Drop for Open {
 const DENIED: &str = "The microphone could not be opened. Check that it is plugged in, and that Windows Settings, \
                       Privacy & security, Microphone lets desktop apps use it.";
 
-pub fn mic(wanted: &str, mut to: Box<dyn FnMut(MicChunk) + Send>) -> Result<Box<dyn Any + Send>, String> {
+/// Windows reports these while the sound goes on: a few lost milliseconds (the
+/// PC was busy), or a thread without its extra priority.
+fn harmless(e: &cpal::Error) -> bool {
+    matches!(
+        e.kind(),
+        ErrorKind::Xrun | ErrorKind::RealtimeDenied | ErrorKind::DeviceChanged
+    )
+}
+
+fn open(wanted: &str) -> Result<(Stream, Feed, Receiver<Sound>), String> {
+    let host = cpal::default_host();
+    let chosen = (!wanted.is_empty())
+        .then(|| host.input_devices().ok()?.find(|d| name(d) == wanted))
+        .flatten();
+    // One that was unplugged: the default takes its place.
+    let device = chosen
+        .or_else(|| host.default_input_device())
+        .ok_or("No microphone was found.")?;
+    let config = device.default_input_config().map_err(|e| format!("{DENIED} ({e})"))?;
+    let feed = Feed::new(config.sample_rate(), config.channels());
+    let (tx, rx) = channel();
+    let stream = input(&device, config.sample_format(), config.into(), tx)?;
+    stream.play().map_err(|e| format!("{DENIED} ({e})"))?;
+    Ok((stream, feed, rx))
+}
+
+pub fn mic(wanted: &str, to: Box<dyn FnMut(MicChunk) + Send>) -> Result<Box<dyn Any + Send>, String> {
     let stop = Arc::new(AtomicBool::new(false));
     if let Some(path) = std::env::var_os("DRIVON_MIC_FILE") {
         return recording(&path, stop, to);
@@ -87,23 +113,7 @@ pub fn mic(wanted: &str, mut to: Box<dyn FnMut(MicChunk) + Send>) -> Result<Box<
     std::thread::Builder::new()
         .name("microphone".into())
         .spawn(move || {
-            let (tx, rx) = channel::<Result<Vec<f32>, String>>();
-            let start = || -> Result<(Stream, Feed), String> {
-                let host = cpal::default_host();
-                let chosen = (!wanted.is_empty())
-                    .then(|| host.input_devices().ok()?.find(|d| name(d) == wanted))
-                    .flatten();
-                // One that was unplugged: the default takes its place.
-                let device = chosen
-                    .or_else(|| host.default_input_device())
-                    .ok_or("No microphone was found.")?;
-                let config = device.default_input_config().map_err(|e| format!("{DENIED} ({e})"))?;
-                let feed = Feed::new(config.sample_rate(), config.channels());
-                let stream = input(&device, config.sample_format(), config.into(), tx)?;
-                stream.play().map_err(|e| format!("{DENIED} ({e})"))?;
-                Ok((stream, feed))
-            };
-            let (stream, mut feed) = match start() {
+            let first = match open(&wanted) {
                 Ok(s) => s,
                 Err(e) => {
                     let _ = ready.send(Err(e));
@@ -111,21 +121,7 @@ pub fn mic(wanted: &str, mut to: Box<dyn FnMut(MicChunk) + Send>) -> Result<Box<
                 }
             };
             let _ = ready.send(Ok(()));
-            while !end.load(Ordering::SeqCst) {
-                match rx.recv_timeout(Duration::from_millis(100)) {
-                    Ok(Ok(samples)) => {
-                        for c in feed.push(&samples) {
-                            to(Ok(c));
-                        }
-                    }
-                    Ok(Err(e)) => {
-                        to(Err(format!("The microphone stopped: {e}")));
-                        break;
-                    }
-                    Err(_) => {}
-                }
-            }
-            drop(stream);
+            listen(first, || open(&wanted), &end, to);
         })
         .map_err(|e| format!("microphone: {e}"))?;
     opened
@@ -164,12 +160,7 @@ fn recording(
     Ok(Box::new(Open(stop)))
 }
 
-fn input(
-    d: &cpal::Device,
-    format: SampleFormat,
-    config: StreamConfig,
-    tx: Sender<Result<Vec<f32>, String>>,
-) -> Result<Stream, String> {
+fn input(d: &cpal::Device, format: SampleFormat, config: StreamConfig, tx: Sender<Sound>) -> Result<Stream, String> {
     macro_rules! open {
         ($t:ty) => {{
             let failed = tx.clone();
@@ -179,7 +170,9 @@ fn input(
                     let _ = tx.send(Ok(s.iter().map(|x| f32::from_sample(*x)).collect()));
                 },
                 move |e| {
-                    let _ = failed.send(Err(e.to_string()));
+                    if !harmless(&e) {
+                        let _ = failed.send(Err(e.to_string()));
+                    }
                 },
                 None,
             )
@@ -229,6 +222,8 @@ impl Speaker {
         let (r, q, u) = (round.clone(), queue.clone(), until.clone());
         let _ = std::thread::Builder::new().name("speaker".into()).spawn(move || {
             let mut out: Option<(Stream, u32)> = None;
+            // Set when the speakers ended: they are opened again for the next sound.
+            let lost = Arc::new(AtomicBool::new(false));
             for (n, say) in rx {
                 if n != r.load(Ordering::SeqCst) {
                     continue;
@@ -243,8 +238,13 @@ impl Speaker {
                         }
                     },
                 };
+                if lost.swap(false, Ordering::SeqCst) {
+                    out = None;
+                }
                 if out.is_none() {
-                    out = open_speakers(q.clone()).map_err(|e| eprintln!("speakers: {e}")).ok();
+                    out = open_speakers(q.clone(), lost.clone())
+                        .map_err(|e| eprintln!("speakers: {e}"))
+                        .ok();
                 }
                 let Some((_, speakers)) = &out else { continue };
                 if n != r.load(Ordering::SeqCst) {
@@ -295,7 +295,7 @@ impl Speaker {
     }
 }
 
-fn open_speakers(queue: Arc<Mutex<VecDeque<f32>>>) -> Result<(Stream, u32), String> {
+fn open_speakers(queue: Arc<Mutex<VecDeque<f32>>>, lost: Arc<AtomicBool>) -> Result<(Stream, u32), String> {
     let device = cpal::default_host().default_output_device().ok_or("no speakers")?;
     let config = device.default_output_config().map_err(|e| e.to_string())?;
     let (rate, channels, format) = (
@@ -315,7 +315,12 @@ fn open_speakers(queue: Arc<Mutex<VecDeque<f32>>>) -> Result<(Stream, u32), Stri
                         frame.fill(v);
                     }
                 },
-                |e| eprintln!("speakers: {e}"),
+                move |e| {
+                    if !harmless(&e) {
+                        eprintln!("speakers: {e}");
+                        lost.store(true, Ordering::SeqCst);
+                    }
+                },
                 None,
             )
         };
@@ -393,6 +398,14 @@ fn wav(b: &[u8]) -> Option<(Vec<u8>, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_gap_in_the_sound_is_not_the_end_of_the_microphone() {
+        assert!(harmless(&ErrorKind::Xrun.into()));
+        assert!(harmless(&ErrorKind::RealtimeDenied.into()));
+        assert!(!harmless(&ErrorKind::StreamInvalidated.into()));
+        assert!(!harmless(&ErrorKind::DeviceNotAvailable.into()));
+    }
 
     #[test]
     fn windows_can_speak() {

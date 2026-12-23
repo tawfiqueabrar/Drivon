@@ -1,5 +1,9 @@
 //! Sound as the brain wants it: 24 kHz mono, 16 bit, in pieces of 40 ms.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::time::{Duration, Instant};
+
 pub const RATE: u32 = 24_000;
 /// 40 ms.
 pub const CHUNK: usize = 960;
@@ -62,6 +66,78 @@ impl Feed {
     }
 }
 
+/// What an open microphone sends: interleaved samples, or why it ended.
+/// A gap in the sound is neither: the stream goes on after it.
+pub type Sound = Result<Vec<f32>, String>;
+
+/// Pauses before each attempt to open a microphone that ended.
+const AGAIN: [Duration; 5] = [
+    Duration::from_millis(50),
+    Duration::from_millis(250),
+    Duration::from_millis(750),
+    Duration::from_millis(1500),
+    Duration::from_millis(3000),
+];
+/// Sound for this long, and the next loss gets every attempt again.
+const STEADY: Duration = Duration::from_secs(10);
+
+/// Pass chunks on until `end`. A microphone that ends (another one became the
+/// default, a headset slept) is opened again; only when that keeps failing is
+/// the loss passed on. `open` gives the stream, which lives as long as it is
+/// used, with its format and its sound.
+pub fn listen<S>(
+    first: (S, Feed, Receiver<Sound>),
+    mut open: impl FnMut() -> Result<(S, Feed, Receiver<Sound>), String>,
+    end: &AtomicBool,
+    mut to: impl FnMut(Result<(Vec<u8>, f32), String>),
+) {
+    let mut now = Some(first);
+    let mut tries = 0;
+    let mut since = Instant::now();
+    let mut why = String::new();
+    while !end.load(Ordering::SeqCst) {
+        let Some((_, feed, sound)) = &mut now else {
+            let Some(pause) = AGAIN.get(tries) else {
+                to(Err(format!("The microphone stopped: {why}")));
+                return;
+            };
+            tries += 1;
+            std::thread::sleep(*pause);
+            if end.load(Ordering::SeqCst) {
+                return;
+            }
+            match open() {
+                Ok(s) => {
+                    now = Some(s);
+                    since = Instant::now();
+                }
+                Err(e) => why = e,
+            }
+            continue;
+        };
+        match sound.recv_timeout(Duration::from_millis(100)) {
+            Ok(Ok(samples)) => {
+                if since.elapsed() > STEADY {
+                    tries = 0;
+                }
+                for c in feed.push(&samples) {
+                    to(Ok(c));
+                }
+            }
+            Ok(Err(e)) => {
+                eprintln!("microphone: {e} Opening it again.");
+                why = e;
+                now = None;
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => {
+                why = "it was closed.".into();
+                now = None;
+            }
+        }
+    }
+}
+
 /// How loud it looks on the companion: 0 for a quiet room, 1 for a loud voice.
 fn level(c: &[i16]) -> f32 {
     let mean = c.iter().map(|s| (f32::from(*s) / 32768.0).powi(2)).sum::<f32>() / c.len() as f32;
@@ -94,7 +170,49 @@ pub fn for_speakers(pcm: &[u8], rate: u32) -> Vec<f32> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::mpsc::channel;
+
     use super::*;
+
+    /// A microphone that gives 40 ms of sound and then ends.
+    fn short(n: u32) -> (u32, Feed, Receiver<Sound>) {
+        let (tx, rx) = channel();
+        tx.send(Ok(vec![0.1; CHUNK])).unwrap();
+        tx.send(Err(format!("lost {n}."))).unwrap();
+        (n, Feed::new(RATE, 1), rx)
+    }
+
+    #[test]
+    fn a_microphone_that_ends_is_opened_again() {
+        let end = AtomicBool::new(false);
+        let (mut opened, mut heard) = (0, 0);
+        let open = || {
+            opened += 1;
+            Ok(short(opened))
+        };
+        listen(short(0), open, &end, |c| {
+            c.expect("a loss that was mended is not passed on");
+            heard += 1;
+            if heard == 3 {
+                end.store(true, Ordering::SeqCst);
+            }
+        });
+        assert_eq!((opened, heard), (2, 3));
+    }
+
+    #[test]
+    fn a_microphone_that_is_gone_says_so_once() {
+        let mut got = vec![];
+        let gone = || Err::<(u32, Feed, Receiver<Sound>), _>("No microphone was found.".to_string());
+        listen(short(0), gone, &AtomicBool::new(false), |c| got.push(c.map(|_| ())));
+        assert_eq!(
+            got,
+            [
+                Ok(()),
+                Err("The microphone stopped: No microphone was found.".to_string())
+            ]
+        );
+    }
 
     fn tone(hz: f32, rate: u32, channels: usize, seconds: f32) -> Vec<f32> {
         (0..(rate as f32 * seconds) as usize)
