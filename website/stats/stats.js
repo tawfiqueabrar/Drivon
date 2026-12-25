@@ -1,7 +1,10 @@
 // Shows how often the installer was downloaded, from GitHub's own public count.
-const RELEASES = "https://api.github.com/repos/tawfiqueabrar/Drivon/releases?per_page=100";
-// Our own test downloads before the launch, left out of the count.
-const TESTS = { "v0.3.0": 3 };
+const SYSTEMS = [
+  { name: "Windows", repo: "tawfiqueabrar/Drivon", files: /\.msi$/ },
+  { name: "Linux", repo: "tawfiqueabrar/DriVon_Linux", files: /\.(deb|tar\.gz)$/ },
+];
+// Our own test downloads before the Windows launch, left out of the count.
+const TESTS = { "Windows v0.3.0": 3 };
 
 const $ = (id) => document.getElementById(id);
 const say = (n) => n.toLocaleString("en");
@@ -10,17 +13,22 @@ const say = (n) => n.toLocaleString("en");
 let last = null;
 try { last = JSON.parse(localStorage.getItem("drivon-downloads")); } catch {}
 
+async function releases({ name, repo, files }) {
+  const answer = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100`, { cache: "no-store" });
+  if (answer.status === 404) throw new Error(`GitHub shows the ${name} count only while its repository is public.`);
+  if (answer.status === 403 || answer.status === 429) throw new Error("GitHub allows only so many looks an hour. Try again later.");
+  if (!answer.ok) throw new Error("GitHub did not answer. Try again in a minute.");
+  return (await answer.json()).map((release) => {
+    const version = `${name} ${release.tag_name}`;
+    const all = release.assets.filter((file) => files.test(file.name)).reduce((sum, file) => sum + file.download_count, 0);
+    return { name: version, downloads: Math.max(0, all - (TESTS[version] || 0)) };
+  });
+}
+
 async function count() {
   $("again").disabled = true;
   try {
-    const answer = await fetch(RELEASES, { cache: "no-store" });
-    if (answer.status === 404) throw new Error("GitHub shows the count once the repository is public.");
-    if (answer.status === 403 || answer.status === 429) throw new Error("GitHub allows only so many looks an hour. Try again later.");
-    if (!answer.ok) throw new Error("GitHub did not answer. Try again in a minute.");
-    const versions = (await answer.json()).map((release) => {
-      const all = release.assets.filter((file) => file.name.endsWith(".msi")).reduce((sum, file) => sum + file.download_count, 0);
-      return { name: release.tag_name, downloads: Math.max(0, all - (TESTS[release.tag_name] || 0)) };
-    });
+    const versions = (await Promise.all(SYSTEMS.map(releases))).flat();
     const total = versions.reduce((sum, version) => sum + version.downloads, 0);
 
     $("total").textContent = say(total);
@@ -35,7 +43,7 @@ async function count() {
       return row;
     }));
     const tests = Object.values(TESTS).reduce((sum, n) => sum + n, 0);
-    $("left-out").textContent = `${tests} test downloads from before the launch are left out.`;
+    $("left-out").textContent = `${tests} test downloads from before the Windows launch are left out.`;
     try { localStorage.setItem("drivon-downloads", JSON.stringify({ total, at: Date.now() })); } catch {}
   } catch (problem) {
     $("total").textContent = "–";

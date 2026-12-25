@@ -3,15 +3,43 @@
   const all = (q) => document.querySelectorAll(q);
   const D = window.DRIVON;
 
+  // Which system's steps are shown.
+  const pick = document.getElementById("pick");
+  const choose = (os) => {
+    for (const b of pick.children) b.setAttribute("aria-pressed", String(b.dataset.pick === os));
+    for (const e of all("[data-os]")) e.hidden = e.dataset.os !== os;
+  };
+  for (const b of pick.children) b.addEventListener("click", () => choose(b.dataset.pick));
+  for (const e of all(".os")) e.hidden = true;
+  pick.hidden = false;
+
+  // The visitor's own system. Android calls itself Linux too.
+  const agent = navigator.userAgent;
+  const mine = /Windows NT/.test(agent) ? "windows" : /Linux|X11/.test(agent) && !/Android|CrOS/.test(agent) ? "linux" : "";
+  choose(mine || "windows");
+  if (mine) for (const a of all("[data-mine]")) a.dataset.download = mine;
+  else for (const e of all(".elsewhere")) e.hidden = false;
+
   // The links and facts from config.js.
   for (const a of all("[data-download]")) {
-    a.href = D.download;
-    // Show the next step (the Windows warning) while the file downloads.
-    a.addEventListener("click", () => setTimeout(() => document.getElementById("install").scrollIntoView(), 400));
+    const os = a.dataset.download;
+    a.href = D[os].download;
+    // Show the next step while the file downloads.
+    a.addEventListener("click", () => { choose(os); setTimeout(() => document.getElementById("install").scrollIntoView(), 400); });
   }
-  for (const key of ["version", "size"]) for (const e of all(`[data-${key}]`)) e.textContent = D[key].replace(" ", "\u00a0");
-  for (const key of ["checksums", "source"]) for (const a of all(`[data-${key}]`)) if (D[key]) { a.href = D[key]; a.hidden = false; }
-  if (!/Windows/.test(navigator.userAgent)) for (const e of all(".elsewhere")) e.hidden = false;
+  for (const key of ["version", "size"]) for (const e of all(`[data-${key}]`)) e.textContent = D[e.dataset[key]][key].replace(" ", "\u00a0");
+  for (const key of ["archive", "checksums", "source"]) for (const a of all(`[data-${key}]`)) { a.href = D[a.dataset[key]][key]; a.hidden = false; }
+
+  // Copies the install commands.
+  const copy = document.getElementById("copy");
+  if (navigator.clipboard) {
+    copy.hidden = false;
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(document.getElementById("commands").textContent); copy.textContent = "Copied"; }
+      catch { copy.textContent = "Select the lines to copy them"; }
+      setTimeout(() => { copy.textContent = "Copy"; }, 2000);
+    });
+  }
 
   // What to say: choosing a sentence plays it on the drawn desktop.
   const stage = document.getElementById("stage");

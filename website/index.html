@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>DriVon for Windows</title>
-<meta name="description" content="Talk to your Windows PC and DriVon does the work: it opens apps, clicks and types while you are still speaking. Free for Windows 10 and 11.">
+<title>DriVon for Windows and Linux</title>
+<meta name="description" content="Talk to your PC and DriVon does the work: it opens apps, clicks and types while you are still speaking. Free for Windows and Linux.">
 <meta name="theme-color" content="#2f4df5">
-<meta property="og:title" content="DriVon for Windows">
-<meta property="og:description" content="Your PC starts working while you're still talking. Free for Windows 10 and 11.">
+<meta property="og:title" content="DriVon for Windows and Linux">
+<meta property="og:description" content="Your PC starts working while you're still talking. Free for Windows and Linux.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://getdrivon.vercel.app/assets/share.png">
 <meta property="og:url" content="https://getdrivon.vercel.app/">
@@ -33,7 +33,7 @@
     <nav aria-label="Sections">
       <a href="#ask">What to say</a><a href="#modes">How it works</a><a href="#models">Models</a><a href="#privacy">Privacy</a><a href="#install">Install</a><a href="#questions">Questions</a>
     </nav>
-    <a class="btn mini" data-download href="#install">Download</a>
+    <a class="btn mini" data-mine href="#install">Download</a>
   </div>
 </header>
 
@@ -43,9 +43,10 @@
     <div class="copy">
       <h1>Your PC starts working while you’re still talking</h1>
       <p>DriVon listens, sees your screen, and opens, clicks and types for you. Say what you want in your own words.</p>
-      <div class="go"><a class="btn" data-download href="#install">Download for Windows</a><a class="more" href="#ask">See what you can say</a></div>
-      <p class="meta">Free. Windows&nbsp;10 and&nbsp;11, 64-bit. Version <span data-version>0.3.0</span>, <span data-size>32&nbsp;MB</span>.</p>
-      <p class="meta elsewhere" hidden>DriVon runs on Windows. Open this page on your PC to install it.</p>
+      <div class="go"><a class="btn" data-download="windows" href="#install">Download for Windows</a><a class="btn line" data-download="linux" href="#install">Download for Linux</a></div>
+      <p class="meta">Free. For Windows&nbsp;10 and&nbsp;11, and for Ubuntu, Linux&nbsp;Mint and Debian. 64-bit.</p>
+      <p class="meta elsewhere" hidden>DriVon runs on Windows and Linux. Open this page on your PC to install it.</p>
+      <a class="more" href="#ask">See what you can say</a>
     </div>
 
     <figure class="demo" aria-label="An example. You say: Open Notepad and write milk, eggs and bread. DriVon opens Notepad and types each word before the sentence ends.">
@@ -75,7 +76,7 @@
       <button type="button" aria-pressed="true" data-scene="chrome"><b>“Open Chrome.”</b><span>Starts the app, or brings it back if it is already open.</span></button>
       <button type="button" aria-pressed="false" data-scene="note"><b>“Open Notepad and write hello.”</b><span>Two steps, one sentence. It waits for the window, then types.</span></button>
       <button type="button" aria-pressed="false" data-scene="web"><b>“Go to example.com.”</b><span>Opens the page in your browser.</span></button>
-      <button type="button" aria-pressed="false" data-scene="files"><b>“Show my downloads.”</b><span>Opens the folder in File Explorer.</span></button>
+      <button type="button" aria-pressed="false" data-scene="files"><b>“Show my downloads.”</b><span>Opens the folder on your screen.</span></button>
       <button type="button" aria-pressed="false" data-scene="sheet"><b>“Fill in my spreadsheet: milk 2, bread 3.”</b><span>Types the table, cell by cell.</span></button>
     </div>
     <figure class="stage" id="stage" data-now="chrome">
@@ -142,26 +143,29 @@
     <h2>What leaves your PC, and what doesn’t</h2>
     <div class="flow">
       <div class="pc"><h3>Stays on your PC</h3>
-        <ul><li><b>Your keys,</b> in Windows Credential Manager</li><li><b>Your task history,</b> as plain files in your user folder</li><li><b>What you type in password fields,</b> which DriVon never reads</li></ul></div>
+        <ul><li><b>Your keys,</b> in Windows Credential Manager or, on Linux, your keyring</li><li><b>Your task history,</b> as plain files in your user folder</li><li><b>What you type in password fields,</b> which DriVon never reads</li></ul></div>
       <div class="sent"><h3>Sent while you use it</h3><ul><li>Your screen</li><li>Your voice</li><li>Text of the app you’re using</li></ul>
         <svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12h262V0l38 20-38 20V28H0z" fill="#2f4df5"/></svg></div>
       <div class="them"><h3>The company you pick</h3><p>Google, OpenAI or another. The setup names each one, and nothing is sent before you agree.</p>
         <p class="none"><b>To DriVon’s makers: nothing.</b> There is no DriVon server.</p></div>
     </div>
-    <p class="note">DriVon tries to black out password fields in the pictures it sends, but an app can hide a field from Windows, so keep secrets off the screen while it works. With Ollama, typed tasks keep your screen on your PC.</p>
+    <p class="note">DriVon tries to black out password fields in the pictures it sends, but an app can hide a field from it, so keep secrets off the screen while it works. With Ollama, typed tasks keep your screen on your PC. On Linux without a keyring, your keys go in a file that only you can read.</p>
   </div>
 </section>
 
 <section id="install" class="wrap">
   <h2>Install it in a few minutes</h2>
+  <div class="pick" id="pick" role="group" aria-label="Your system" hidden><button type="button" data-pick="windows" aria-pressed="true">Windows</button><button type="button" data-pick="linux" aria-pressed="false">Linux</button></div>
+  <div data-os="windows">
+  <h3 class="os">Windows</h3>
   <ol class="steps">
     <li>
       <div><h3>Download and open the installer</h3>
       <p>You need Windows&nbsp;11, or Windows&nbsp;10 version 2004 or later, 64-bit.</p>
-      <a class="btn blue" data-download href="#install">Download DriVon <span data-version>0.3.0</span></a>
-      <p class="small"><a data-checksums href="#install" hidden>Check the file’s SHA-256</a></p>
+      <a class="btn blue" data-download="windows" href="#install">Download for Windows <span data-version="windows">0.3.0</span></a>
+      <p class="small"><a data-checksums="windows" href="#install" hidden>Check the file’s SHA-256</a></p>
       <noscript><p>Turn on JavaScript to get the download link.</p></noscript></div>
-      <dl class="spec"><div><dt>File</dt><dd>Windows installer (.msi)</dd></div><div><dt>Size</dt><dd data-size>32&nbsp;MB</dd></div><div><dt>Version</dt><dd data-version>0.3.0</dd></div><div><dt>Price</dt><dd>Free</dd></div></dl>
+      <dl class="spec"><div><dt>File</dt><dd>Windows installer (.msi)</dd></div><div><dt>Size</dt><dd data-size="windows">32&nbsp;MB</dd></div><div><dt>Version</dt><dd data-version="windows">0.3.0</dd></div><div><dt>Price</dt><dd>Free</dd></div></dl>
     </li>
     <li>
       <div><h3>Get past the Windows warning</h3>
@@ -178,6 +182,40 @@
       <img src="assets/setup.webp" width="1520" height="1400" loading="lazy" alt="DriVon’s setup, on the first step: Pick your model, with Gemini chosen.">
     </li>
   </ol>
+  </div>
+  <div data-os="linux">
+  <h3 class="os">Linux</h3>
+  <ol class="steps">
+    <li>
+      <div><h3>Download the package</h3>
+      <p>You need Ubuntu&nbsp;22.04, Linux&nbsp;Mint&nbsp;21 or Debian&nbsp;12, or a later version, on a 64-bit Intel or AMD PC.</p>
+      <a class="btn blue" data-download="linux" href="#install">Download for Linux <span data-version="linux">0.1.1</span></a>
+      <p class="small"><a data-checksums="linux" href="#install" hidden>Check the file’s SHA-256</a></p>
+      <p class="small">Another distribution, such as Fedora? Get the <a data-archive="linux" href="#install">.tar.gz</a> and follow <a href="https://github.com/tawfiqueabrar/DriVon_Linux#install">its steps on GitHub</a>.</p>
+      <noscript><p>Turn on JavaScript to get the download link.</p></noscript></div>
+      <dl class="spec"><div><dt>File</dt><dd>Linux package (.deb)</dd></div><div><dt>Size</dt><dd data-size="linux">42&nbsp;MB</dd></div><div><dt>Version</dt><dd data-version="linux">0.1.1</dd></div><div><dt>Price</dt><dd>Free</dd></div></dl>
+    </li>
+    <li>
+      <div><h3>Install it</h3>
+      <p>Open a terminal and run these lines. The last one starts DriVon; later you find it among your apps.</p>
+      <p>Install the package, not the source code. A copy made with <code>git clone</code> stops with “brain is missing”.</p></div>
+      <div class="term"><pre id="commands">cd ~/Downloads &amp;&amp;
+sudo apt install ./DriVon-Linux-x64.deb &amp;&amp;
+drivon</pre><button type="button" id="copy" hidden>Copy</button></div>
+    </li>
+    <li>
+      <div><h3>Choose an X11 session</h3>
+      <p>DriVon works best on X11, also called Xorg. The command here shows which one you have. If your login screen has a gear, pick X11 there. On Wayland DriVon is experimental: it asks to share your screen, and pressing Esc twice does not stop it, so use the Stop button.</p></div>
+      <div class="term"><pre>echo $XDG_SESSION_TYPE
+<i>x11</i></pre></div>
+    </li>
+    <li>
+      <div><h3>Follow the four setup steps</h3>
+      <p>Pick a model and paste its key, choose how far DriVon may go, check your shortcuts and language, then say your first task.</p></div>
+      <img src="assets/setup.webp" width="1520" height="1400" loading="lazy" alt="DriVon’s setup, on the first step: Pick your model, with Gemini chosen.">
+    </li>
+  </ol>
+  </div>
 </section>
 
 <section class="wrap faq" id="questions">
@@ -186,11 +224,11 @@
     <details><summary>Is it really free?</summary><p>Yes. DriVon costs nothing and has no paid plan. The model you connect may cost money; Gemini has a free tier, and Ollama runs on your own PC.</p></details>
     <details><summary>Will it take over my mouse?</summary><p>Not in Background, where it works inside app windows. In Drive it uses the real mouse, and stops for you as soon as you touch it.</p></details>
     <details><summary>Will it ask before it does something?</summary><p>DriVon does what you tell it without asking. It asks only before it pays, deletes or uses a password that you did not ask for.</p></details>
-    <details><summary>How do I stop it?</summary><p>Press Esc twice. That ends the task and Live, in every mode.</p></details>
+    <details><summary>How do I stop it?</summary><p>Press Esc twice. That ends the task and Live, in every mode. On Linux with Wayland, use the Stop button in the DriVon window.</p></details>
     <details><summary>Which languages does it understand?</summary><p>Live understands any language its model does. For hold to talk, you choose your language in the setup.</p></details>
-    <details><summary>Is it finished?</summary><p>No. Version <span data-version>0.3.0</span> is an early version, and it can misread a screen or miss a click. Try it first on things you can undo.</p></details>
-    <details><summary>How do I remove it?</summary><p>Open Windows Settings, Apps, Installed apps, find DriVon and choose Uninstall.</p></details>
-    <details><summary>Is there a Mac version?</summary><p>DriVon is only for Windows. It is based on <a href="https://github.com/walidboulanouar/freefall">Freefall</a>, an open-source app for the Mac.</p></details>
+    <details><summary>Is it finished?</summary><p>No. DriVon is still an early version, and it can misread a screen or miss a click. Try it first on things you can undo.</p></details>
+    <details><summary>How do I remove it?</summary><p>On Windows, open Settings, Apps, Installed apps, find DriVon and choose Uninstall. On Linux, run <code>sudo apt remove drivon</code>.</p></details>
+    <details><summary>Is there a Mac version?</summary><p>No. DriVon runs on Windows and Linux. It is based on <a href="https://github.com/walidboulanouar/freefall">Freefall</a>, an open-source app for the Mac.</p></details>
   </div>
 </section>
 
@@ -199,10 +237,10 @@
 <footer class="end">
   <div class="wrap">
     <h2>Try one sentence</h2>
-    <a class="btn" data-download href="#install">Download for Windows</a>
-    <p class="meta elsewhere" hidden>DriVon runs on Windows. Open this page on your PC to install it.</p>
+    <div class="go"><a class="btn" data-download="windows" href="#install">Download for Windows</a><a class="btn line" data-download="linux" href="#install">Download for Linux</a></div>
+    <p class="meta elsewhere" hidden>DriVon runs on Windows and Linux. Open this page on your PC to install it.</p>
     <p class="fine"><span>DriVon, made by Rafi. Based on <a href="https://github.com/walidboulanouar/freefall">Freefall</a>, with thanks to its contributors.</span>
-    <span><a href="LICENSE.txt">MIT licence</a><a data-source href="#install" hidden>Source code</a></span></p>
+    <span><a href="LICENSE.txt">MIT licence</a><a data-source="windows" href="#install" hidden>Windows source</a><a data-source="linux" href="#install" hidden>Linux source</a></span></p>
   </div>
 </footer>
 
