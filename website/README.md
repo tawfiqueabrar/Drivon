@@ -11,6 +11,8 @@ To look at it on your PC, open `index.html` in a browser.
 
 Open `/stats/` on the site. It adds up GitHub's own download count of the
 installer in every release. It works while the repository is public.
+`api/downloads.mjs` in the main folder asks GitHub, and Vercel keeps the answer
+for five minutes, so visitors don't run into GitHub's hourly limit.
 
 ## Put it online with Vercel
 
