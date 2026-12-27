@@ -9,7 +9,7 @@ window.DRIVON = {
     source: "https://github.com/tawfiqueabrar/Drivon",
   },
   linux: {
-    version: "0.1.1",
+    version: "0.1.4",
     size: "42 MB",
     download: "https://github.com/tawfiqueabrar/DriVon_Linux/releases/latest/download/DriVon-Linux-x64.deb",
     // For distributions without .deb packages.
